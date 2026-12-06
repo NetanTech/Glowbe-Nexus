@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 type Status = "Success" | "Pending" | "Failed";
@@ -58,7 +59,15 @@ export default function WalletTransactions() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[17px] font-medium text-[#1B2430]">Recent Transactions</h2>
+        <div className="flex items-center gap-4">
+          <h2 className="text-[17px] font-medium text-[#1B2430]">Recent Transactions</h2>
+          <Link href="/wallet/transactions" className="text-[12px] font-medium text-[#23406A] hover:underline">
+            View all
+          </Link>
+          <Link href="/wallet/withdrawals" className="text-[12px] font-medium text-[#23406A] hover:underline">
+            Withdrawals
+          </Link>
+        </div>
 
         <div className="flex w-full items-center gap-3 sm:w-auto">
           <label className="flex flex-1 items-center gap-2 rounded-lg border border-[#E7EAF0] bg-white px-3 py-2 sm:w-[300px] sm:flex-none">

@@ -30,7 +30,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-[#1B2430] sm:text-[24px]">
