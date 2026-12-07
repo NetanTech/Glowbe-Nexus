@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon, GoogleIcon } from "../../components/AuthIcons";
-import { AuthApiError, authRequest, saveSession } from "@/src/lib/auth-api";
+import { AuthApiError, authRequest, saveDevOtp, saveSession } from "@/src/lib/auth-api";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -28,7 +28,7 @@ export default function LoginForm() {
       if (result.data?.accessToken && result.data.refreshToken) {
         saveSession(result.data.accessToken, result.data.refreshToken);
       }
-      router.push("/");
+      router.push("/dashboard");
     } catch (err) {
       if (
         err instanceof AuthApiError &&
@@ -36,6 +36,8 @@ export default function LoginForm() {
         typeof err.payload.data === "object" &&
         "verification_required" in err.payload.data
       ) {
+        const data = err.payload.data as { devCode?: string };
+        saveDevOtp(data.devCode || null);
         router.push(`/verify-email?email=${encodeURIComponent(email)}`);
         return;
       }

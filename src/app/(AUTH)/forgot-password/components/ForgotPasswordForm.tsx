@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authRequest } from "@/src/lib/auth-api";
+import { authRequest, saveDevOtp } from "@/src/lib/auth-api";
 
 export default function ForgotPasswordForm() {
   const router = useRouter();
@@ -17,9 +17,13 @@ export default function ForgotPasswordForm() {
     setPending(true);
 
     try {
-      await authRequest("/api/auth/forgot-password", { email });
+      const result = await authRequest<{ email?: string; emailDelivered?: boolean; devCode?: string }>(
+        "/api/auth/forgot-password",
+        { email },
+      );
+      saveDevOtp(result.data?.devCode || null);
       router.push(
-        `/verify-email?email=${encodeURIComponent(email)}&next=reset-password`
+        `/verify-email?email=${encodeURIComponent(email)}&next=reset-password`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send reset code");

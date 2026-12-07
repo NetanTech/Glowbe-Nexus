@@ -10,7 +10,14 @@ import {
 } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { authRequest, saveResetCode, saveSession } from "@/src/lib/auth-api";
+import {
+  authRequest,
+  clearDevOtp,
+  readDevOtp,
+  saveDevOtp,
+  saveResetCode,
+  saveSession,
+} from "@/src/lib/auth-api";
 
 const OTP_LENGTH = 6;
 
@@ -25,9 +32,14 @@ export default function VerificationForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [shake, setShake] = useState(false);
+  const [devCode, setDevCode] = useState("");
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const lastTried = useRef("");
   const busy = useRef(false);
+
+  useEffect(() => {
+    setDevCode(readDevOtp());
+  }, []);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -63,6 +75,12 @@ export default function VerificationForm() {
     inputsRef.current[focusIndex]?.focus();
   }
 
+  function fillDevCode() {
+    if (!devCode || devCode.length !== OTP_LENGTH) return;
+    setOtp(devCode.split(""));
+    inputsRef.current[OTP_LENGTH - 1]?.focus();
+  }
+
   useEffect(() => {
     const code = otp.join("");
     if (code.length < OTP_LENGTH) {
@@ -79,7 +97,9 @@ export default function VerificationForm() {
     (async () => {
       try {
         if (next === "reset-password") {
+          await authRequest("/api/auth/verify-reset-code", { email, code });
           saveResetCode(code);
+          clearDevOtp();
           router.push(`/reset-password?email=${encodeURIComponent(email)}`);
           return;
         }
@@ -92,6 +112,7 @@ export default function VerificationForm() {
         if (result.data?.accessToken && result.data.refreshToken) {
           saveSession(result.data.accessToken, result.data.refreshToken);
         }
+        clearDevOtp();
         router.push("/verification-complete");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not verify code");
@@ -112,12 +133,14 @@ export default function VerificationForm() {
     if (seconds > 0 || email === "example@gmail.com") return;
     setError("");
     try {
-      await authRequest(
+      const result = await authRequest<{ emailDelivered?: boolean; devCode?: string }>(
         next === "reset-password"
           ? "/api/auth/resend-reset-code"
           : "/api/auth/resend-verification",
-        { email }
+        { email },
       );
+      saveDevOtp(result.data?.devCode || null);
+      setDevCode(result.data?.devCode || "");
       setSeconds(59);
       setOtp(Array(OTP_LENGTH).fill(""));
       inputsRef.current[0]?.focus();
@@ -129,12 +152,33 @@ export default function VerificationForm() {
   return (
     <div>
       <h1 className="text-[28px] font-bold tracking-tight text-foreground sm:text-[32px]">
-        Email verification
+        {next === "reset-password" ? "Check your email" : "Email verification"}
       </h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        A verification code has been sent to{" "}
+        {next === "reset-password"
+          ? "If an account exists for "
+          : "A verification code has been sent to "}
         <span className="font-semibold text-foreground">{email}</span>
+        {next === "reset-password" ? ", we've sent a 6-digit reset code. It expires in 10 minutes." : null}
       </p>
+
+      {devCode ? (
+        <div className="mt-5 rounded-xl border border-[#F5D0A9] bg-[#FFF7ED] px-4 py-3">
+          <p className="text-[12px] font-medium text-[#9A3412]">
+            Email delivery is offline right now (provider credits/auth). Use this development code:
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <p className="font-mono text-[22px] font-semibold tracking-[0.35em] text-[#1B2430]">{devCode}</p>
+            <button
+              type="button"
+              onClick={fillDevCode}
+              className="rounded-lg border border-[#FDBA74] bg-white px-3 py-1.5 text-[12px] font-medium text-[#9A3412] hover:bg-[#FFEDD5]"
+            >
+              Fill code
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={onSubmit} className="mt-8">
         <div className={`flex gap-2 sm:gap-3 ${shake ? "otp-shake" : ""}`}>

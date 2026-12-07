@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon, GoogleIcon } from "../../components/AuthIcons";
-import { authRequest } from "@/src/lib/auth-api";
+import { authRequest, saveDevOtp } from "@/src/lib/auth-api";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -22,7 +22,11 @@ export default function SignupForm() {
     setPending(true);
 
     try {
-      await authRequest("/api/auth/register", { name, email, password });
+      const result = await authRequest<{ emailDelivered?: boolean; devCode?: string }>(
+        "/api/auth/register",
+        { name, email, password },
+      );
+      saveDevOtp(result.data?.devCode || null);
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account");
