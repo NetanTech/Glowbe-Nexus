@@ -1,9 +1,10 @@
 // src/app/(DASHBOARD)/layout.tsx
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import DashboardSidebar from "@/src/components/DashboardSidebar";
 import DashboardHeader from "@/src/components/DashboardHeader";
+import SessionTimeout from "@/src/components/dashboard/SessionTimeout";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -25,6 +26,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <DashboardHeader onMenuClick={() => setIsSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+      <Suspense fallback={null}>
+        <SessionTimeout />
+      </Suspense>
     </div>
   );
 }

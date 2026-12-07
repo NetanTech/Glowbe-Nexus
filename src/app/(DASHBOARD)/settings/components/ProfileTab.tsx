@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { fetchCurrentUser, removeAvatar, uploadAvatar } from "@/src/lib/auth-api";
-import { Flag, type Currency } from "../../wallet/components/wallet-utils";
+import { getDisplayCurrency, setDisplayCurrency, type DisplayCurrency } from "@/src/lib/display-currency";
+import { Flag } from "../../wallet/components/wallet-utils";
 import { SetIcon } from "./icons";
 import { Section, btnPrimary, btnSecondary, btnSmall } from "./ui";
 import VerifyPhoneModal from "./VerifyPhoneModal";
 import DeleteAccountModal, { ACCOUNT_BLOCKERS } from "./DeleteAccountModal";
 
-type Profile = { firstName: string; lastName: string; email: string; phone: string; currency: Currency };
+type Profile = { firstName: string; lastName: string; email: string; phone: string; currency: DisplayCurrency };
 
 const SAVED: Profile = {
   firstName: "Isaac",
@@ -42,6 +43,12 @@ export default function ProfileTab() {
   const dirty = (Object.keys(form) as (keyof Profile)[]).some((k) => form[k] !== saved[k]);
 
   useEffect(() => {
+    const currency = getDisplayCurrency();
+    setSaved((s) => ({ ...s, currency }));
+    setForm((f) => ({ ...f, currency }));
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetchCurrentUser().then((user) => {
       if (!active || !user) return;
@@ -53,6 +60,7 @@ export default function ProfileTab() {
         lastName: rest.join(" "),
         email: user.email,
         phone: user.phone_number || SAVED.phone,
+        currency: getDisplayCurrency(),
       };
       setSaved(next);
       setForm(next);
@@ -100,6 +108,7 @@ export default function ProfileTab() {
 
   function commit() {
     setSaved(form);
+    setDisplayCurrency(form.currency);
     setStatus("Changes saved");
     setTimeout(() => setStatus(""), 2000);
   }

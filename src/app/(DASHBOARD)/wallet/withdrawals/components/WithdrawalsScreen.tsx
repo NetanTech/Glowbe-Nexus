@@ -1,27 +1,58 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Icon } from "../../components/icons";
 import CurrencyToggle from "../../components/CurrencyToggle";
 import WithdrawModal from "../../components/WithdrawModal";
 import { useWallet } from "../../components/WalletContext";
 import { convert, formatMoney } from "../../components/wallet-utils";
+import Modal, { DetailsBox, InfoRow, ModalHeader, btnPrimary, btnSecondary } from "../../components/Modal";
+import WithdrawalDetailsDrawer, {
+  type WithdrawalDetail,
+  type WithdrawalStatus,
+} from "./WithdrawalDetailsDrawer";
 
-type WithdrawalStatus = "Under review" | "Approved" | "Processing" | "Paid" | "Rejected" | "Cancelled";
-
-type Withdrawal = {
-  reference: string;
-  amountUsd: number;
-  destination: string;
-  requested: string;
-  status: WithdrawalStatus;
-};
+type Withdrawal = WithdrawalDetail;
 
 const WITHDRAWALS: Withdrawal[] = [
-  { reference: "WDR-55K90T2A", amountUsd: 1500, destination: "Chase •••• 6620", requested: "24 Nov 2026 · 15:06", status: "Under review" },
-  { reference: "WDR-41C77P0B", amountUsd: 3000, destination: "PayPal · i•••••i@gmail.com", requested: "12 Oct 2026 · 10:02", status: "Paid" },
-  { reference: "WDR-39A11K8D", amountUsd: 900, destination: "Chase •••• 6620", requested: "02 Sep 2026 · 09:44", status: "Rejected" },
-  { reference: "WDR-36Z02M4Q", amountUsd: 400, destination: "PayPal · i•••••i@gmail.com", requested: "18 Aug 2026 · 16:21", status: "Cancelled" },
+  {
+    reference: "WDR-55K90T2A",
+    amountUsd: 1500,
+    destination: "Chase •••• 6620",
+    destinationLong: "Chase Bank **** 6620",
+    requested: "24 Nov 2026, 15:06 WAT",
+    status: "Under review",
+  },
+  {
+    reference: "WDR-41C77P0B",
+    amountUsd: 3000,
+    destination: "PayPal · i•••••i@gmail.com",
+    destinationLong: "PayPal · i•••••i@gmail.com",
+    requested: "12 Oct 2026, 10:02 WAT",
+    reviewed: "12 Oct 2026, 18:40 WAT",
+    status: "Paid",
+  },
+  {
+    reference: "WDR-39A11K8D",
+    amountUsd: 1500,
+    destination: "Chase •••• 6620",
+    destinationLong: "Chase Bank **** 6620",
+    requested: "24 Nov 2026, 15:06 WAT",
+    reviewed: "25 Nov 2026, 10:21 WAT",
+    returnedAt: "25 Nov 2026, 10:21 WAT",
+    status: "Rejected",
+    rejectReason:
+      "The name on the Chase account (I. Adeyemi Ventures LLC) doesn't match your verified name, Isaac Adeyemi. Withdrawals can only go to accounts in your own name.",
+  },
+  {
+    reference: "WDR-36Z02M4Q",
+    amountUsd: 400,
+    destination: "PayPal · i•••••i@gmail.com",
+    destinationLong: "PayPal · i•••••i@gmail.com",
+    requested: "18 Aug 2026, 16:21 WAT",
+    status: "Cancelled",
+  },
 ];
 
 const STATUS_STYLE: Record<WithdrawalStatus, string> = {
@@ -46,10 +77,22 @@ function SummaryCard({ label, value, note }: { label: string; value: string; not
 export default function WithdrawalsScreen() {
   const { currency, setCurrency, modal, openWithdraw } = useWallet();
   const money = (usd: number) => formatMoney(convert(usd, "USD", currency), currency);
+  const [selected, setSelected] = useState<Withdrawal | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Withdrawal | null>(null);
+  const [rows, setRows] = useState(WITHDRAWALS);
 
-  const pending = WITHDRAWALS.filter((w) => w.status === "Under review");
-  const paid = WITHDRAWALS.filter((w) => w.status === "Paid");
+  const pending = rows.filter((w) => w.status === "Under review");
+  const paid = rows.filter((w) => w.status === "Paid");
   const sum = (list: Withdrawal[]) => list.reduce((total, w) => total + w.amountUsd, 0);
+
+  function confirmCancel() {
+    if (!cancelTarget) return;
+    setRows((list) =>
+      list.map((w) => (w.reference === cancelTarget.reference ? { ...w, status: "Cancelled" as const } : w)),
+    );
+    setCancelTarget(null);
+    setSelected(null);
+  }
 
   return (
     <div className="space-y-6">
@@ -119,7 +162,7 @@ export default function WithdrawalsScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
-              {WITHDRAWALS.map((w) => (
+              {rows.map((w) => (
                 <tr key={w.reference} className="hover:bg-[#FAFBFD]">
                   <td className="px-5 py-4 font-medium">{w.reference}</td>
                   <td className="whitespace-nowrap px-4 py-4 font-medium">{money(w.amountUsd)}</td>
@@ -131,13 +174,14 @@ export default function WithdrawalsScreen() {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-right">
-                    <Link
-                      href="/wallet/transactions"
+                    <button
+                      type="button"
+                      onClick={() => setSelected(w)}
                       aria-label={`View ${w.reference}`}
                       className="inline-flex rounded-md p-1.5 text-[#8B93A1] hover:bg-[#F2F4F7] hover:text-[#1B2430]"
                     >
                       <Icon name="chevron" size={14} className="-rotate-90" />
-                    </Link>
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -155,6 +199,43 @@ export default function WithdrawalsScreen() {
           NGN payout account.
         </p>
       </div>
+
+      {selected && (
+        <WithdrawalDetailsDrawer
+          item={selected}
+          currency={currency}
+          onClose={() => setSelected(null)}
+          onCancel={
+            selected.status === "Under review"
+              ? () => {
+                  setCancelTarget(selected);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {cancelTarget && (
+        <Modal label="Cancel this withdrawal?" onClose={() => setCancelTarget(null)}>
+          <ModalHeader title="Cancel this withdrawal?" onClose={() => setCancelTarget(null)} />
+          <p className="text-[13px] text-[#8B93A1]">Your request is still under review, so you can cancel it now.</p>
+          <div className="mt-5">
+            <DetailsBox>
+              <InfoRow label="Amount" value={money(cancelTarget.amountUsd)} />
+              <InfoRow label="Reference" value={cancelTarget.reference} />
+              <InfoRow label="Returns to" value="Available USD balance, instantly" />
+            </DetailsBox>
+          </div>
+          <div className="mt-5 flex gap-3">
+            <button type="button" onClick={() => setCancelTarget(null)} className={btnSecondary}>
+              Keep request
+            </button>
+            <button type="button" onClick={confirmCancel} className={btnPrimary}>
+              Cancel withdrawal
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {modal === "withdraw" && <WithdrawModal />}
     </div>

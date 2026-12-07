@@ -104,14 +104,20 @@ export function Notice({
   children,
 }: {
   icon?: IconName;
-  tone?: "neutral" | "warn";
+  tone?: "neutral" | "warn" | "info" | "danger" | "success";
   children: ReactNode;
 }) {
-  const tones = { neutral: "bg-[#EEF0F4] text-[#3B4656]", warn: "bg-[#FEF4E2] text-[#B45309]" };
+  const tones = {
+    neutral: "bg-[#EEF0F4] text-[#3B4656]",
+    warn: "bg-[#FEF4E2] text-[#B45309]",
+    info: "bg-[#EAF1FB] text-[#23406A]",
+    danger: "bg-[#FDECEC] text-[#B42318]",
+    success: "bg-[#E7F6EC] text-[#027A48]",
+  };
   return (
     <div className={`flex gap-2.5 rounded-lg px-3.5 py-3 text-[11px] leading-relaxed ${tones[tone]}`}>
       <Icon name={icon} size={14} className="mt-0.5 shrink-0" />
-      <p>{children}</p>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

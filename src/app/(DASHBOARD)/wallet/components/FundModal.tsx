@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Modal, {
   AmountField,
@@ -32,7 +33,15 @@ import {
 } from "./wallet-utils";
 
 type Method = "card" | "bank" | "flutterwave";
-type Step = "form" | "review" | "transfer" | "confirming" | "success";
+type Step =
+  | "form"
+  | "review"
+  | "rateUpdated"
+  | "transfer"
+  | "confirming"
+  | "failed"
+  | "awaiting"
+  | "success";
 
 const METHODS: Record<Currency, { id: Method; title: string; sub: string; icon: IconName; provider: string }[]> = {
   NGN: [
@@ -51,8 +60,9 @@ const QUICK: Record<Currency, number[]> = {
 };
 
 const MIN: Record<Currency, number> = { NGN: 1000, USD: 10 };
+const RATE_LOCK_MS = 15 * 60_000;
+const NEW_RATE = 1458.1;
 
-// Demo values. Load the user's dedicated account from your API.
 const BANK = {
   bank: "Moniepoint MFB",
   display: "5012 846 391",
@@ -95,6 +105,9 @@ export default function FundModal() {
   const [method, setMethod] = useState<Method>("card");
   const [reference, setReference] = useState("");
   const [lockedAt, setLockedAt] = useState(() => new Date());
+  const [rate, setRate] = useState(USD_NGN_RATE);
+  const [ratesLive, setRatesLive] = useState(true);
+  const [startedAt, setStartedAt] = useState(() => new Date());
 
   const amount = toNumber(raw);
   const methods = METHODS[ccy];
@@ -102,16 +115,28 @@ export default function FundModal() {
   const aboveMin = amount >= MIN[ccy];
   const canContinue = method === "bank" || aboveMin;
   const deposit = transactions.find((t) => t.reference === reference);
+  const methodLabel = method === "card" ? `Card · Visa •••• 4821 (${provider})` : provider;
+  const approxCcy = other(ccy);
+  // Demo: USD review uses a cached rate when live FX is unavailable.
+  const useCachedRate = ccy === "USD" && !ratesLive;
 
-  // Move to the success screen once the deposit is confirmed.
   useEffect(() => {
     if (step === "confirming" && deposit?.status === "Success") setStep("success");
+    if (step === "confirming" && deposit?.status === "Failed") setStep("failed");
   }, [step, deposit?.status]);
+
+  // Demo: after 12s on review, treat the locked rate as expired.
+  useEffect(() => {
+    if (step !== "review") return;
+    const id = window.setTimeout(() => setRatesLive(false), 12_000);
+    return () => window.clearTimeout(id);
+  }, [step, lockedAt]);
 
   function switchWallet(c: Currency) {
     setCcy(c);
     setMethod("card");
     setRaw(String(QUICK[c][2]));
+    setRatesLive(true);
   }
 
   function next() {
@@ -119,21 +144,47 @@ export default function FundModal() {
       setStep("transfer");
       return;
     }
-    setLockedAt(new Date());
+    setLockedAt(new Date(Date.now() - (ccy === "USD" ? 40 * 60_000 : 0)));
+    setRatesLive(ccy !== "USD");
+    setRate(USD_NGN_RATE);
     setStep("review");
   }
 
-  function pay() {
-    const ref = makeReference("DEP");
+  function attemptPay() {
+    const age = Date.now() - lockedAt.getTime();
+    if (age > RATE_LOCK_MS || !ratesLive) {
+      setStep("rateUpdated");
+      return;
+    }
+    beginPayment("success");
+  }
+
+  function beginPayment(outcome: "success" | "failed" | "awaiting", existingRef?: string) {
+    const ref = existingRef || reference || makeReference("DEP");
     setReference(ref);
-    // TODO: ask your backend to create the payment session (Stripe, Paystack or
-    // Flutterwave), then redirect or open the provider's checkout.
-    startDeposit({ currency: ccy, amount, reference: ref });
+    setStartedAt(new Date());
+    // Demo: $13 / ₦13 simulates a declined card so the failed edge is reachable.
+    const forceFail = amount === 13;
+    const finalOutcome = forceFail ? "failed" : outcome;
+    const creditAmount = amount > 0 ? amount : outcome === "awaiting" ? 500000 : amount;
+    startDeposit({ currency: ccy, amount: creditAmount, reference: ref, outcome: finalOutcome });
+    if (finalOutcome === "awaiting") {
+      setStep("awaiting");
+      return;
+    }
+    if (finalOutcome === "failed") {
+      setStep("failed");
+      return;
+    }
     setStep("confirming");
   }
 
-  const methodLabel = method === "card" ? `Card · Visa •••• 4821 (${provider})` : provider;
-  const approxCcy = other(ccy);
+  function continueWithNewRate() {
+    setRate(NEW_RATE);
+    setLockedAt(new Date());
+    setRatesLive(true);
+    beginPayment("success");
+  }
 
   function downloadReceipt() {
     downloadFile(
@@ -213,8 +264,59 @@ export default function FundModal() {
           <button type="button" onClick={shareDetails} className={btnSecondary}>
             Share details
           </button>
-          <button type="button" onClick={closeModal} className={btnPrimary}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!(amount > 0)) setRaw("500000");
+              beginPayment("awaiting", makeReference("DEP"));
+            }}
+            className={btnPrimary}
+          >
             I&apos;ve sent the money
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  /* ---------- rate updated ---------- */
+  if (step === "rateUpdated") {
+    return (
+      <Modal label="The exchange rate has been updated" onClose={closeModal}>
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF4E2] text-[#B45309]">
+            <Icon name="refresh" size={20} />
+          </span>
+          <h2 className="mt-4 text-[18px] font-semibold tracking-tight text-[#1B2430]">
+            The exchange rate has been updated
+          </h2>
+          <p className="mt-2 text-[13px] text-[#8B93A1]">
+            Your locked rate expired after 15 minutes. Review the new rate before you continue.
+          </p>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-[#E7EAF0] bg-[#F6F7F9] p-4 text-center">
+            <p className="text-[11px] text-[#8B93A1]">Previous rate</p>
+            <p className="mt-2 text-[15px] font-semibold text-[#1B2430]">1 USD = {formatMoney(rate, "NGN")}</p>
+          </div>
+          <div className="rounded-xl border border-[#23406A]/30 bg-[#EAF1FB] p-4 text-center">
+            <p className="text-[11px] text-[#23406A]">New rate</p>
+            <p className="mt-2 text-[15px] font-semibold text-[#1B2430]">1 USD = {formatMoney(NEW_RATE, "NGN")}</p>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-2 text-[12px] text-[#475467]">
+          <p>You&apos;ll be charged exactly {formatMoney(amount, ccy)} (unchanged).</p>
+          <p>New rate time: {watDateTime(new Date())}.</p>
+        </div>
+
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={closeModal} className={btnSecondary}>
+            Cancel
+          </button>
+          <button type="button" onClick={continueWithNewRate} className={btnPrimary}>
+            Continue with new rate
           </button>
         </div>
       </Modal>
@@ -223,7 +325,8 @@ export default function FundModal() {
 
   /* ---------- review ---------- */
   if (step === "review") {
-    const lockedUntil = new Date(lockedAt.getTime() + 15 * 60_000);
+    const lockedUntil = new Date(lockedAt.getTime() + RATE_LOCK_MS);
+    const displayRate = rate;
     return (
       <Modal label="Review payment" onClose={closeModal}>
         <ModalHeader title="Review payment" subtitle="Check the amount you'll be charged before you pay." onClose={closeModal} />
@@ -239,29 +342,51 @@ export default function FundModal() {
         </div>
 
         <div className="mt-4 rounded-xl border border-[#E7EAF0] p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold text-[#1B2430]">Exchange rate locked</p>
-            <span className="rounded-full bg-[#E7F6EC] px-2.5 py-1 text-[10px] text-[#16A34A]">
-              Locked · refreshes {watTime(lockedUntil)}
-            </span>
-          </div>
-          <div className="space-y-2.5">
-            <InfoRow
-              label="Approx. in your display currency"
-              value={`≈ ${formatMoney(convert(amount, ccy, approxCcy), approxCcy)}`}
-            />
-            <InfoRow label="Rate used" value={`1 USD = ${formatMoney(USD_NGN_RATE, "NGN")}`} />
-            <InfoRow label="Rate time" value={watDateTime(lockedAt)} />
-            <InfoRow label="Rate source" value="Mid-market · 0% spread" />
-          </div>
-          <p className="mt-3 text-[10px] leading-relaxed text-[#8B93A1]">
-            The ≈ figure is for reference only. Your card is charged in {ccy}, and your bank may apply its own conversion.
-          </p>
+          {useCachedRate ? (
+            <>
+              <Notice icon="warn" tone="info">
+                Live rates are temporarily unavailable, so we&apos;re showing the most recent rate we have (from{" "}
+                {watTime(lockedAt)}). Your payment isn&apos;t affected: you&apos;re charged exactly{" "}
+                {formatMoney(amount, ccy)} in {ccy}.
+              </Notice>
+              <div className="mt-3 space-y-2.5">
+                <InfoRow
+                  label="Approx. in display currency"
+                  value={formatMoney(convert(amount, ccy, approxCcy), approxCcy)}
+                />
+                <InfoRow label="Rate used" value={`1 USD = ${formatMoney(displayRate, "NGN")}`} />
+                <InfoRow label="Rate time" value={watDateTime(lockedAt)} />
+                <InfoRow label="Rate source" value="Last good rate · cached" />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-[12px] font-semibold text-[#1B2430]">Exchange rate locked</p>
+                <span className="rounded-full bg-[#E7F6EC] px-2.5 py-1 text-[10px] text-[#16A34A]">
+                  Locked · refreshes {watTime(lockedUntil)}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                <InfoRow
+                  label="Approx. in your display currency"
+                  value={`≈ ${formatMoney(convert(amount, ccy, approxCcy), approxCcy)}`}
+                />
+                <InfoRow label="Rate used" value={`1 USD = ${formatMoney(displayRate, "NGN")}`} />
+                <InfoRow label="Rate time" value={watDateTime(lockedAt)} />
+                <InfoRow label="Rate source" value="Mid-market · 0% spread" />
+              </div>
+              <p className="mt-3 text-[10px] leading-relaxed text-[#8B93A1]">
+                The ≈ figure is for reference only. Your card is charged in {ccy}, and your bank may apply its own
+                conversion.
+              </p>
+            </>
+          )}
         </div>
 
         <div className="mt-4 space-y-2.5">
           <InfoRow label="Wallet" value={`${ccy} wallet`} />
-          <InfoRow label="Method" value={methodLabel} />
+          <InfoRow label="Method" value={method === "card" ? `Card · Visa **** 4821` : methodLabel} />
           <InfoRow label="Fee" value={formatMoney(0, ccy)} />
         </div>
         <hr className="my-3 border-[#E7EAF0]" />
@@ -271,7 +396,8 @@ export default function FundModal() {
           <button type="button" onClick={() => setStep("form")} className={btnSecondary}>
             Back
           </button>
-          <button type="button" onClick={pay} className={btnPrimary}>
+          <button type="button" onClick={attemptPay} className={`${btnPrimary} flex items-center justify-center gap-2`}>
+            <Icon name="lock" size={14} />
             Pay {formatMoney(amount, ccy)}
           </button>
         </div>
@@ -320,6 +446,102 @@ export default function FundModal() {
     );
   }
 
+  /* ---------- payment failed ---------- */
+  if (step === "failed") {
+    return (
+      <Modal label="Payment didn't go through" onClose={closeModal}>
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FDECEC] text-[#DC2626]">
+            <Icon name="xCircle" size={28} />
+          </span>
+          <h2 className="mt-4 text-[20px] font-semibold tracking-tight text-[#1B2430]">Payment didn&apos;t go through</h2>
+          <p className="mt-2 max-w-[360px] text-[13px] text-[#8B93A1]">
+            Your bank declined the card payment. You have not been charged and your wallet hasn&apos;t changed.
+          </p>
+        </div>
+
+        <div className="mt-5">
+          <DetailsBox>
+            <InfoRow label="Amount" value={formatMoney(amount, ccy)} />
+            <InfoRow label="Card" value="Visa •••• 4821" />
+            <InfoRow label="Reason" value="Declined by your bank (insufficient funds)" />
+            <InfoRow label="Reference" value={reference} />
+          </DetailsBox>
+        </div>
+
+        <div className="mt-4">
+          <Notice icon="info" tone="info">
+            Try another card, use PayPal, or ask your bank to allow international online payments.
+          </Notice>
+        </div>
+
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={() => setStep("form")} className={btnSecondary}>
+            Change method
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReference("");
+              setRatesLive(true);
+              setLockedAt(new Date());
+              setStep("review");
+            }}
+            className={btnPrimary}
+          >
+            Try again
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  /* ---------- awaiting bank ---------- */
+  if (step === "awaiting") {
+    return (
+      <Modal label="Still waiting for your bank" onClose={closeModal}>
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF4E2] text-[#B45309]">
+            <Icon name="hourglass" size={24} />
+          </span>
+          <h2 className="mt-4 text-[20px] font-semibold tracking-tight text-[#1B2430]">Still waiting for your bank</h2>
+          <p className="mt-2 max-w-[380px] text-[13px] text-[#8B93A1]">
+            We haven&apos;t received confirmation for your {formatMoney(amount || 500000, ccy)} transfer yet. Bank
+            transfers can occasionally take up to 30 minutes.
+          </p>
+        </div>
+
+        <div className="mt-5">
+          <DetailsBox>
+            <InfoRow label="Reference" value={reference} />
+            <InfoRow label="Sent to" value={`${BANK.bank} · ${BANK.display}`} />
+            <InfoRow label="Started" value={watDateTime(startedAt)} />
+            <InfoRow
+              label="Status"
+              value={<span className="font-medium text-[#D97706]">Awaiting bank confirmation</span>}
+            />
+          </DetailsBox>
+        </div>
+
+        <div className="mt-4">
+          <Notice icon="info" tone="warn">
+            You don&apos;t need to send the money again. We&apos;ll credit your wallet and notify you the moment your bank
+            confirms. If you were debited and nothing arrives within 24 hours, contact support with the reference above.
+          </Notice>
+        </div>
+
+        <div className="mt-5 flex gap-3">
+          <Link href="/support" className={`${btnSecondary} inline-flex items-center justify-center`}>
+            Contact support
+          </Link>
+          <button type="button" onClick={closeModal} className={btnPrimary}>
+            Back to wallet
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
   /* ---------- success ---------- */
   if (step === "success") {
     return (
@@ -340,7 +562,7 @@ export default function FundModal() {
           <DetailsBox>
             <InfoRow label="Reference" value={reference} />
             <InfoRow label="Method" value={methodLabel} />
-            <InfoRow label="Rate locked" value={`1 USD = ${formatMoney(USD_NGN_RATE, "NGN")} · ${watTime(lockedAt)}`} />
+            <InfoRow label="Rate locked" value={`1 USD = ${formatMoney(rate, "NGN")} · ${watTime(lockedAt)}`} />
             <InfoRow label="New available balance" value={formatMoney(wallets[ccy].available, ccy)} />
           </DetailsBox>
         </div>

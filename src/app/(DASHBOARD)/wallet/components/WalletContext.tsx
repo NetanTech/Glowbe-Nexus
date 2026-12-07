@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { formatDisplayDate, type Currency } from "./wallet-utils";
 
 export type TxStatus = "Success" | "Pending" | "Failed" | "Cancelled";
@@ -18,6 +18,8 @@ export type Transaction = {
 
 export type Balances = { available: number; locked: number; pending: number };
 
+export type LoadState = "ready" | "error";
+
 type ModalName = "fund" | "withdraw" | null;
 
 type WalletContextValue = {
@@ -27,13 +29,32 @@ type WalletContextValue = {
   transactions: Transaction[];
   kycVerified: boolean;
   completeKyc: () => void;
+  twoFactorEnabled: boolean;
+  enableTwoFactor: () => void;
+  lastDepositAt: Date | null;
+  loadState: LoadState;
+  retryLoad: () => void;
+  offline: boolean;
+  setOffline: (v: boolean) => void;
+  isEmpty: boolean;
   modal: ModalName;
   openFund: () => void;
   openWithdraw: () => void;
   closeModal: () => void;
-  startDeposit: (p: { currency: Currency; amount: number; reference: string }) => void;
+  startDeposit: (p: { currency: Currency; amount: number; reference: string; outcome?: "success" | "failed" | "awaiting" }) => void;
   startWithdrawal: (p: { currency: Currency; amount: number; reference: string }) => void;
   cancelWithdrawal: (p: { currency: Currency; amount: number; reference: string }) => void;
+  withdrawHoldRemainingMs: () => number;
+};
+
+const FUNDED_WALLETS: Record<Currency, Balances> = {
+  NGN: { available: 42000, locked: 42361948.21, pending: 0 },
+  USD: { available: 36813.28, locked: 36813.28, pending: 0 },
+};
+
+const EMPTY_WALLETS: Record<Currency, Balances> = {
+  NGN: { available: 0, locked: 0, pending: 0 },
+  USD: { available: 0, locked: 0, pending: 0 },
 };
 
 const initialTransactions: Transaction[] = [
@@ -43,6 +64,8 @@ const initialTransactions: Transaction[] = [
   { id: "4", description: "Wallet topup", type: "topup", amount: 42000, currency: "NGN", reference: "ROI-55213", date: "May 16, 2026 · 09:41 AM", status: "Success" },
 ];
 
+const HOLD_MS = 24 * 60 * 60 * 1000;
+
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function useWallet() {
@@ -51,52 +74,100 @@ export function useWallet() {
   return ctx;
 }
 
-export function WalletProvider({ children }: { children: ReactNode }) {
-  const [currency, setCurrency] = useState<Currency>("NGN");
+export function WalletProvider({
+  children,
+  edge,
+}: {
+  children: ReactNode;
+  /** Demo edges: empty wallet, load failure (WLT-503), or a fresh-deposit withdrawal hold. */
+  edge?: "empty" | "error" | "hold" | null;
+}) {
+  const [currency, setCurrency] = useState<Currency>("USD");
   const [modal, setModal] = useState<ModalName>(null);
-  // Set to true to skip the identity step. This should come from your API.
-  const [kycVerified, setKycVerified] = useState(false);
-
-  // Replace with data from your API.
-  const [wallets, setWallets] = useState<Record<Currency, Balances>>({
-    NGN: { available: 42000, locked: 42361948.21, pending: 0 },
-    USD: { available: 36813.28, locked: 0, pending: 0 },
+  const [kycVerified, setKycVerified] = useState(true);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [loadState, setLoadState] = useState<LoadState>(edge === "error" ? "error" : "ready");
+  const [offline, setOffline] = useState(edge === "error");
+  const [lastDepositAt, setLastDepositAt] = useState<Date | null>(() => {
+    if (edge === "empty") return null;
+    // hold: deposit 2h ago (still inside the 24h window). Otherwise older than 24h.
+    if (edge === "hold") return new Date(Date.now() - 2 * 60 * 60 * 1000);
+    return new Date(Date.now() - 48 * 60 * 60 * 1000);
   });
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
+
+  const [wallets, setWallets] = useState<Record<Currency, Balances>>(
+    edge === "empty" ? EMPTY_WALLETS : FUNDED_WALLETS,
+  );
+  const [transactions, setTransactions] = useState<Transaction[]>(
+    edge === "empty" ? [] : initialTransactions,
+  );
+
+  const isEmpty = useMemo(
+    () =>
+      transactions.length === 0 &&
+      Object.values(wallets).every((w) => w.available === 0 && w.locked === 0 && w.pending === 0),
+    [transactions, wallets],
+  );
 
   const openFund = useCallback(() => setModal("fund"), []);
   const openWithdraw = useCallback(() => setModal("withdraw"), []);
   const closeModal = useCallback(() => setModal(null), []);
   const completeKyc = useCallback(() => setKycVerified(true), []);
+  const enableTwoFactor = useCallback(() => setTwoFactorEnabled(true), []);
 
-  const startDeposit: WalletContextValue["startDeposit"] = useCallback(({ currency, amount, reference }) => {
-    setTransactions((list) => [
-      {
-        id: reference,
-        description: "Wallet topup",
-        type: "topup",
-        amount,
-        currency,
-        reference,
-        date: formatDisplayDate(new Date()),
-        status: "Pending",
-      },
-      ...list,
-    ]);
-
-    // DEMO ONLY: this timer stands in for the payment provider's webhook.
-    // In production the wallet is credited by your backend after the webhook is
-    // verified, and the UI just refetches the transaction status.
-    window.setTimeout(() => {
-      setTransactions((list) => list.map((t) => (t.reference === reference ? { ...t, status: "Success" } : t)));
-      setWallets((w) => ({ ...w, [currency]: { ...w[currency], available: w[currency].available + amount } }));
-    }, 3000);
+  const retryLoad = useCallback(() => {
+    setLoadState("ready");
+    setOffline(false);
   }, []);
+
+  const withdrawHoldRemainingMs = useCallback(() => {
+    if (!lastDepositAt) return 0;
+    return Math.max(0, lastDepositAt.getTime() + HOLD_MS - Date.now());
+  }, [lastDepositAt]);
+
+  const startDeposit: WalletContextValue["startDeposit"] = useCallback(
+    ({ currency, amount, reference, outcome = "success" }) => {
+      setTransactions((list) => [
+        {
+          id: reference,
+          description: "Wallet topup",
+          type: "topup",
+          amount,
+          currency,
+          reference,
+          date: formatDisplayDate(new Date()),
+          status: outcome === "failed" ? "Failed" : "Pending",
+        },
+        ...list,
+      ]);
+
+      if (outcome === "failed") return;
+
+      if (outcome === "awaiting") {
+        // Stays pending until the bank confirms (demo: no auto-credit).
+        return;
+      }
+
+      window.setTimeout(() => {
+        setTransactions((list) => list.map((t) => (t.reference === reference ? { ...t, status: "Success" } : t)));
+        setWallets((w) => ({
+          ...w,
+          [currency]: { ...w[currency], available: w[currency].available + amount },
+        }));
+        setLastDepositAt(new Date());
+      }, 2500);
+    },
+    [],
+  );
 
   const startWithdrawal: WalletContextValue["startWithdrawal"] = useCallback(({ currency, amount, reference }) => {
     setWallets((w) => ({
       ...w,
-      [currency]: { ...w[currency], available: w[currency].available - amount, pending: w[currency].pending + amount },
+      [currency]: {
+        ...w[currency],
+        available: w[currency].available - amount,
+        pending: w[currency].pending + amount,
+      },
     }));
     setTransactions((list) => [
       {
@@ -116,7 +187,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const cancelWithdrawal: WalletContextValue["cancelWithdrawal"] = useCallback(({ currency, amount, reference }) => {
     setWallets((w) => ({
       ...w,
-      [currency]: { ...w[currency], available: w[currency].available + amount, pending: w[currency].pending - amount },
+      [currency]: {
+        ...w[currency],
+        available: w[currency].available + amount,
+        pending: Math.max(0, w[currency].pending - amount),
+      },
     }));
     setTransactions((list) => list.map((t) => (t.reference === reference ? { ...t, status: "Cancelled" } : t)));
   }, []);
@@ -130,6 +205,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         transactions,
         kycVerified,
         completeKyc,
+        twoFactorEnabled,
+        enableTwoFactor,
+        lastDepositAt,
+        loadState,
+        retryLoad,
+        offline,
+        setOffline,
+        isEmpty,
         modal,
         openFund,
         openWithdraw,
@@ -137,6 +220,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         startDeposit,
         startWithdrawal,
         cancelWithdrawal,
+        withdrawHoldRemainingMs,
       }}
     >
       {children}

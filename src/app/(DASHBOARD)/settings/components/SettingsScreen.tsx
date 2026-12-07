@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { SetIcon, type SetIconName } from "./icons";
 import ProfileTab from "./ProfileTab";
 import SecurityTab from "./SecurityTab";
@@ -14,8 +15,16 @@ const TABS: { id: string; label: string; icon: SetIconName }[] = [
   { id: "notifications", label: "Notifications", icon: "bell" },
 ];
 
+const TAB_IDS = new Set(TABS.map((t) => t.id));
+
 export default function SettingsScreen() {
-  const [tab, setTab] = useState("profile");
+  const params = useSearchParams();
+  const fromUrl = params.get("tab");
+  const [tab, setTab] = useState(() => (fromUrl && TAB_IDS.has(fromUrl) ? fromUrl : "profile"));
+
+  useEffect(() => {
+    if (fromUrl && TAB_IDS.has(fromUrl)) setTab(fromUrl);
+  }, [fromUrl]);
 
   return (
     <div className="space-y-6">

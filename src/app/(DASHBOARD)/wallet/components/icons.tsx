@@ -22,6 +22,11 @@ const paths = {
   arrowDown: <path d="M8 3v9M4.5 8.5 8 12l3.5-3.5" />,
   share: (<><circle cx="4" cy="8" r="1.5" /><circle cx="12" cy="4" r="1.5" /><circle cx="12" cy="12" r="1.5" /><path d="m5.3 7.2 5.4-2.4M5.3 8.8l5.4 2.4" /></>),
   chevron: <path d="m4 6 4 4 4-4" />,
+  refresh: <path d="M13 8a5 5 0 1 1-1.4-3.4M13 2.5V5.5H10" />,
+  chat: (<><path d="M3 3.5h10a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 13 11.5H7l-3.5 2v-2H3A1.5 1.5 0 0 1 1.5 10V5A1.5 1.5 0 0 1 3 3.5Z" /><path d="M5 7h6M5 9h4" /></>),
+  warn: (<><path d="M8 2.2 14.2 13H1.8L8 2.2Z" /><path d="M8 6.5v3.2M8 11.2v.2" /></>),
+  xCircle: (<><circle cx="8" cy="8" r="5.5" /><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" /></>),
+  receipt: (<><path d="M4 2.5h8v11l-1.2-.8-1.2.8-1.2-.8-1.2.8-1.2-.8-1.2.8v-11Z" /><path d="M6 5.5h4M6 8h4M6 10.5h2.5" /></>),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

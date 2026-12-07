@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckIcon } from "../../../../../public/svgs/svg";
 
 export type ProfileStep = {
   title: string;
@@ -39,23 +40,23 @@ export default function ProfileChecklist({ steps = defaultSteps }: { steps?: Pro
       {steps.map((step, index) => (
         <article
           key={step.title}
-          className="flex items-center gap-3 rounded-xl border border-[#ECEEF2] bg-white px-3.5 py-3"
+          className="flex items-center gap-3.5 rounded-2xl border border-[#EAECF0] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
         >
-          <span
-            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-              step.done ? "bg-[#2F6BFF] text-white" : "bg-[#F2F4F7] text-[#667085]"
-            }`}
-          >
-            {step.done ? "✓" : index + 1}
-          </span>
+          {step.done ? (
+            <CheckIcon size={28} className="shrink-0" />
+          ) : (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2A446B] text-[12px] font-semibold text-white">
+              {index + 1}
+            </span>
+          )}
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-[#1B2430]">{step.title}</p>
-            <p className="text-[12px] text-[#8B93A1]">{step.text}</p>
+            <p className="text-[14px] font-semibold text-[#101828]">{step.title}</p>
+            <p className="mt-0.5 text-[12px] leading-5 text-[#667085]">{step.text}</p>
           </div>
           {step.href ? (
             <Link
               href={step.href}
-              className="shrink-0 rounded-lg border border-[#E4E7EC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1B2430]"
+              className="inline-flex h-9 shrink-0 items-center rounded-xl border border-[#E7EAF0] bg-white px-3.5 text-[13px] font-semibold text-[#101828] hover:bg-[#F9FAFB]"
             >
               {step.action}
             </Link>

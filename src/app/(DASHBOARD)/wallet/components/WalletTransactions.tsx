@@ -2,35 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Icon } from "./icons";
+import { useWallet } from "./WalletContext";
+import { formatMoney } from "./wallet-utils";
 
-type Status = "Success" | "Pending" | "Failed";
-
-type Transaction = {
-  id: string;
-  description: string;
-  amount: number; // NGN
-  reference: string;
-  date: string;
-  status: Status;
-};
-
-const transactions: Transaction[] = [
-  { id: "1", description: "Wallet topup", amount: 42000, reference: "ROI-55210", date: "May 16, 2026 · 09:41 AM", status: "Success" },
-  { id: "2", description: "Wallet topup", amount: 42000, reference: "ROI-55211", date: "May 16, 2026 · 09:41 AM", status: "Success" },
-  { id: "3", description: "Wallet topup", amount: 42000, reference: "ROI-55212", date: "May 16, 2026 · 09:41 AM", status: "Success" },
-  { id: "4", description: "Wallet topup", amount: 42000, reference: "ROI-55213", date: "May 16, 2026 · 09:41 AM", status: "Success" },
-];
-
-const statusStyles: Record<Status, string> = {
+const statusStyles = {
   Success: "bg-[#E7F6EC] text-[#16A34A]",
   Pending: "bg-[#FEF4E2] text-[#D97706]",
   Failed: "bg-[#FDECEC] text-[#DC2626]",
-};
-
-const naira = (n: number) =>
-  "₦" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  Cancelled: "bg-[#F2F4F7] text-[#667085]",
+} as const;
 
 export default function WalletTransactions() {
+  const { transactions, openFund, loadState, isEmpty } = useWallet();
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -39,11 +23,11 @@ export default function WalletTransactions() {
     return transactions.filter((t) =>
       [t.description, t.reference, t.status, t.date].some((v) => v.toLowerCase().includes(q)),
     );
-  }, [query]);
+  }, [query, transactions]);
 
   function exportCsv() {
-    const header = ["Description", "Amount", "Reference", "Date & time", "Status"];
-    const rows = filtered.map((t) => [t.description, t.amount, t.reference, t.date, t.status]);
+    const header = ["Description", "Amount", "Currency", "Reference", "Date & time", "Status"];
+    const rows = filtered.map((t) => [t.description, t.amount, t.currency, t.reference, t.date, t.status]);
     const csv = [header, ...rows]
       .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -54,6 +38,33 @@ export default function WalletTransactions() {
     a.download = "wallet-transactions.csv";
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  if (loadState === "error") return null;
+
+  if (isEmpty || transactions.length === 0) {
+    return (
+      <section className="rounded-2xl border border-[#E7EAF0] bg-white px-6 py-14 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F4F7] text-[#667085]">
+          <Icon name="receipt" size={24} />
+        </span>
+        <p className="mx-auto mt-5 max-w-lg text-[14px] leading-relaxed text-[#667085]">
+          No transactions yet. Fund your wallet by card, bank transfer, USSD, PayPal or your dedicated Moniepoint
+          account. Every deposit, investment and payout will be listed here.
+        </p>
+        <button
+          type="button"
+          onClick={openFund}
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#23406A] px-5 py-2.5 text-[13px] font-medium text-white hover:bg-[#1B3354]"
+        >
+          <Icon name="wallet" size={15} />
+          Fund your wallet
+        </button>
+        <p className="mt-4 text-[11px] text-[#8B93A1]">
+          Withdraw is available once you have a balance and your identity is verified.
+        </p>
+      </section>
+    );
   }
 
   return (
@@ -88,9 +99,7 @@ export default function WalletTransactions() {
             onClick={exportCsv}
             className="flex shrink-0 items-center gap-2 rounded-lg border border-[#E7EAF0] bg-white px-3.5 py-2 text-[12px] text-[#1B2430] hover:bg-[#F8F9FB]"
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 10v2.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1H6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="share" size={14} />
             Export CSV
           </button>
         </div>
@@ -114,15 +123,12 @@ export default function WalletTransactions() {
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#4B5563]">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-                        <rect x="2" y="4" width="12" height="9" rx="1.6" stroke="currentColor" strokeWidth="1.2" />
-                        <path d="M2 6.5h12M10.5 9.2h2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-                      </svg>
+                      <Icon name="wallet" size={16} />
                     </span>
                     {t.description}
                   </div>
                 </td>
-                <td className="px-4 py-4">{naira(t.amount)}</td>
+                <td className="px-4 py-4">{formatMoney(t.amount, t.currency)}</td>
                 <td className="px-4 py-4">{t.reference}</td>
                 <td className="whitespace-nowrap px-4 py-4">{t.date}</td>
                 <td className="px-4 py-4">

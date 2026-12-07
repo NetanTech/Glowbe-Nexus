@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { useWallet } from "./WalletContext";
 import FundModal from "./FundModal";
 import WithdrawModal from "./WithdrawModal";
-import { CURRENCIES, Flag, convert, formatMoney, other, type Currency } from "./wallet-utils";
+import { CURRENCIES, Flag, convert, formatMoney, other, watDateTime, type Currency } from "./wallet-utils";
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
@@ -66,8 +67,49 @@ function BalanceCard({
   );
 }
 
+function LoadErrorCard() {
+  const { retryLoad, setOffline } = useWallet();
+  const stamped = watDateTime(new Date());
+
+  return (
+    <div className="mt-6 rounded-2xl border border-[#E7EAF0] bg-white px-6 py-12 text-center shadow-sm">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDECEC] text-[#DC2626]">
+        <Icon name="warn" size={26} />
+      </span>
+      <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-[#1B2430]">We couldn&apos;t load your wallet</h2>
+      <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-[#8B93A1]">
+        This is a connection problem on our side or yours. Your money is safe and your balances haven&apos;t changed.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link
+          href="/support"
+          className={`${btnOutline} inline-flex items-center justify-center gap-2`}
+        >
+          <Icon name="chat" size={15} />
+          Contact support
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            setOffline(false);
+            retryLoad();
+          }}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#23406A] px-5 py-2.5 text-[13px] font-medium text-white hover:bg-[#1B3354]"
+        >
+          <Icon name="refresh" size={15} />
+          Try again
+        </button>
+      </div>
+      <p className="mt-5 text-[11px] text-[#8B93A1]">Error code WLT-503 · {stamped}</p>
+    </div>
+  );
+}
+
+const btnOutline =
+  "rounded-lg border border-[#E7EAF0] bg-white px-5 py-2.5 text-[13px] font-medium text-[#1B2430] hover:bg-[#F8F9FB]";
+
 export default function WalletOverview() {
-  const { currency, setCurrency, wallets, modal, openFund, openWithdraw } = useWallet();
+  const { currency, setCurrency, wallets, modal, openFund, openWithdraw, loadState, isEmpty } = useWallet();
   const w = wallets[currency];
 
   return (
@@ -97,58 +139,76 @@ export default function WalletOverview() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <BalanceCard
-          label="Available Balance"
-          value={w.available}
-          currency={currency}
-          actions={
-            <div className="mt-5 flex gap-3">
-              <button
-                type="button"
-                onClick={openFund}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#23406A] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1B3354]"
-              >
-                <Icon name="plus" size={14} /> Fund
-              </button>
-              <button
-                type="button"
-                onClick={openWithdraw}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E7EAF0] bg-white px-4 py-2 text-[13px] font-medium text-[#1B2430] hover:bg-[#F8F9FB]"
-              >
-                <Icon name="arrowDown" size={14} /> Withdraw
-              </button>
-            </div>
-          }
-          footer={<span className="invisible">spacer</span>}
-        />
+      {loadState === "error" ? (
+        <LoadErrorCard />
+      ) : (
+        <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <BalanceCard
+            label="Available Balance"
+            value={w.available}
+            currency={currency}
+            actions={
+              <div className="mt-5 flex gap-3">
+                <button
+                  type="button"
+                  onClick={openFund}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#23406A] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1B3354]"
+                >
+                  <Icon name="plus" size={14} /> Fund
+                </button>
+                <button
+                  type="button"
+                  onClick={openWithdraw}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E7EAF0] bg-white px-4 py-2 text-[13px] font-medium text-[#1B2430] hover:bg-[#F8F9FB]"
+                >
+                  <Icon name="arrowDown" size={14} /> Withdraw
+                </button>
+              </div>
+            }
+            footer={
+              isEmpty ? (
+                <span className="text-[#8B93A1]">Fund to get started</span>
+              ) : (
+                <span className="invisible">spacer</span>
+              )
+            }
+          />
 
-        <BalanceCard
-          label="Locked (invested)"
-          value={w.locked}
-          currency={currency}
-          footer={
-            <>
-              <span className="text-[#16A34A]">↑ 10% (+₦1,485)</span>
-              <span className="text-[#8B93A1]">
-                Investment interest · <span className="text-[#16A34A]">8% p.a</span>
-              </span>
-            </>
-          }
-        />
+          <BalanceCard
+            label="Locked (invested)"
+            value={w.locked}
+            currency={currency}
+            footer={
+              isEmpty || w.locked === 0 ? (
+                <span className="text-[#8B93A1]">Appears when you invest.</span>
+              ) : (
+                <>
+                  <span className="text-[#16A34A]">↑ 10% (+₦1,485)</span>
+                  <span className="text-[#8B93A1]">
+                    Investment interest · <span className="text-[#16A34A]">8% p.a</span>
+                  </span>
+                </>
+              )
+            }
+          />
 
-        <BalanceCard
-          label="Pending withdrawal"
-          value={w.pending}
-          currency={currency}
-          footer={
-            <>
-              <span className="text-[#16A34A]">↑ 0% (0)</span>
-              <span className="text-[#8B93A1]">Vs last month</span>
-            </>
-          }
-        />
-      </div>
+          <BalanceCard
+            label="Pending withdrawal"
+            value={w.pending}
+            currency={currency}
+            footer={
+              isEmpty || w.pending === 0 ? (
+                <span className="text-[#8B93A1]">Appears when you request a withdrawal.</span>
+              ) : (
+                <>
+                  <span className="text-[#16A34A]">↑ 0% (0)</span>
+                  <span className="text-[#8B93A1]">Vs last month</span>
+                </>
+              )
+            }
+          />
+        </div>
+      )}
 
       {modal === "fund" && <FundModal />}
       {modal === "withdraw" && <WithdrawModal />}

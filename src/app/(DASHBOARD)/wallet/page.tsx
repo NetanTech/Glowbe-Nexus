@@ -1,14 +1,10 @@
-import WalletOverview from "./components/WalletOverview";
-import WalletTransactions from "./components/WalletTransactions";
-import { WalletProvider } from "./components/WalletContext";
+import { Suspense } from "react";
+import WalletShell from "./components/WalletShell";
 
 export default function WalletPage() {
   return (
-    <WalletProvider>
-      <div className="space-y-8">
-        <WalletOverview />
-        <WalletTransactions />
-      </div>
-    </WalletProvider>
+    <Suspense fallback={<div className="h-[420px] animate-pulse rounded-xl bg-[#F8F9FB]" />}>
+      <WalletShell />
+    </Suspense>
   );
 }

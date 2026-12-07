@@ -240,8 +240,21 @@ export default function TransactionsScreen() {
 
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-[13px] text-[#8B93A1]">
-                    No transactions match these filters.
+                  <td colSpan={6} className="px-5 py-14 text-center">
+                    <p className="text-[13px] text-[#8B93A1]">No transactions match these filters</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        setKind("all");
+                        setStatus("all");
+                        setRange("all");
+                        setPage(1);
+                      }}
+                      className="mt-4 rounded-lg border border-[#E7EAF0] bg-white px-4 py-2 text-[12px] font-medium text-[#1B2430] hover:bg-[#F8F9FB]"
+                    >
+                      Clear all filters
+                    </button>
                   </td>
                 </tr>
               )}

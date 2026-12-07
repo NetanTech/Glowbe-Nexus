@@ -19,17 +19,15 @@ export default function DashboardHome() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#1B2430] sm:text-[24px]">
-          Hey {name},
-        </h1>
-        <p className="mt-1 text-[13px] text-[#8B93A1]">Welcome to Glowbe Nexus, Let&apos;s get investing.</p>
+        <h1 className="text-[28px] font-semibold tracking-tight text-[#101828]">Hey {name},</h1>
+        <p className="mt-1.5 text-[14px] text-[#667085]">Welcome to Glowbe Nexus, Let&apos;s get investing.</p>
       </div>
 
       <StatCards />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.9fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.85fr)]">
         <GrowthChart />
         <ProfileChecklist />
       </div>
