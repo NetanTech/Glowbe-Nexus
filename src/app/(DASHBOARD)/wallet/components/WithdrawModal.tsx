@@ -135,8 +135,7 @@ export default function WithdrawModal() {
     withdrawHoldRemainingMs,
   } = useWallet();
 
-  const initialHold = withdrawHoldRemainingMs();
-  const [step, setStep] = useState<Step>(initialHold > 0 ? "hold" : "form");
+  const [step, setStep] = useState<Step>("form");
   const [ccy, setCcy] = useState<Currency>(initial);
   const [raw, setRaw] = useState("");
   const [payoutId, setPayoutId] = useState(PAYOUTS[initial][0].id);
@@ -145,8 +144,17 @@ export default function WithdrawModal() {
   const [verifyCode, setVerifyCode] = useState<string[]>(Array(6).fill(""));
   const [twoFaMethod, setTwoFaMethod] = useState<TwoFaMethod>("app");
   const [reference, setReference] = useState("");
-  const [requestedAt, setRequestedAt] = useState(() => new Date());
-  const [holdMs, setHoldMs] = useState(initialHold);
+  const [requestedAt, setRequestedAt] = useState(() => new Date(0));
+  const [holdMs, setHoldMs] = useState(0);
+
+  useEffect(() => {
+    setRequestedAt(new Date());
+    const remaining = withdrawHoldRemainingMs();
+    setHoldMs(remaining);
+    if (remaining > 0) setStep("hold");
+    // Initial hold check only. Interval effect below keeps it fresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
+  }, []);
 
   useEffect(() => {
     if (step !== "hold") return;

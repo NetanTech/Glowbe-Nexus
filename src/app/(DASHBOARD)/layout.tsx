@@ -11,7 +11,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen bg-brand pt-3">
-      <DashboardSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Suspense
+        fallback={
+          <aside
+            className={`fixed top-0 left-0 z-50 h-full w-[228px] shrink-0 bg-brand lg:static ${
+              isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+            }`}
+            aria-hidden
+          />
+        }
+      >
+        <DashboardSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      </Suspense>
 
       {isSidebarOpen && (
         <button

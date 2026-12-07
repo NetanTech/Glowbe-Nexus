@@ -104,10 +104,16 @@ export default function FundModal() {
   const [raw, setRaw] = useState(String(QUICK[initial][2]));
   const [method, setMethod] = useState<Method>("card");
   const [reference, setReference] = useState("");
-  const [lockedAt, setLockedAt] = useState(() => new Date());
+  const [lockedAt, setLockedAt] = useState(() => new Date(0));
   const [rate, setRate] = useState(USD_NGN_RATE);
   const [ratesLive, setRatesLive] = useState(true);
-  const [startedAt, setStartedAt] = useState(() => new Date());
+  const [startedAt, setStartedAt] = useState(() => new Date(0));
+
+  useEffect(() => {
+    const now = new Date();
+    setLockedAt(now);
+    setStartedAt(now);
+  }, []);
 
   const amount = toNumber(raw);
   const methods = METHODS[ccy];

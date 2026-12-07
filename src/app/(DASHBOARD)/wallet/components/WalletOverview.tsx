@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { useWallet } from "./WalletContext";
 import FundModal from "./FundModal";
@@ -69,7 +69,11 @@ function BalanceCard({
 
 function LoadErrorCard() {
   const { retryLoad, setOffline } = useWallet();
-  const stamped = watDateTime(new Date());
+  const [stamped, setStamped] = useState("");
+
+  useEffect(() => {
+    setStamped(watDateTime(new Date()));
+  }, []);
 
   return (
     <div className="mt-6 rounded-2xl border border-[#E7EAF0] bg-white px-6 py-12 text-center shadow-sm">

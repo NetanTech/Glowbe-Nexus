@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDisplayDate, type Currency } from "./wallet-utils";
 
 export type TxStatus = "Success" | "Pending" | "Failed" | "Cancelled";
@@ -88,12 +88,8 @@ export function WalletProvider({
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [loadState, setLoadState] = useState<LoadState>(edge === "error" ? "error" : "ready");
   const [offline, setOffline] = useState(edge === "error");
-  const [lastDepositAt, setLastDepositAt] = useState<Date | null>(() => {
-    if (edge === "empty") return null;
-    // hold: deposit 2h ago (still inside the 24h window). Otherwise older than 24h.
-    if (edge === "hold") return new Date(Date.now() - 2 * 60 * 60 * 1000);
-    return new Date(Date.now() - 48 * 60 * 60 * 1000);
-  });
+  // Defer Date.now() until after mount. Next.js cacheComponents forbids current time during prerender.
+  const [lastDepositAt, setLastDepositAt] = useState<Date | null>(null);
 
   const [wallets, setWallets] = useState<Record<Currency, Balances>>(
     edge === "empty" ? EMPTY_WALLETS : FUNDED_WALLETS,
@@ -101,6 +97,20 @@ export function WalletProvider({
   const [transactions, setTransactions] = useState<Transaction[]>(
     edge === "empty" ? [] : initialTransactions,
   );
+
+  useEffect(() => {
+    if (edge === "empty") {
+      setLastDepositAt(null);
+      return;
+    }
+    if (edge === "hold") {
+      // Demo: deposit 2h ago (still inside the 24h window).
+      setLastDepositAt(new Date(Date.now() - 2 * 60 * 60 * 1000));
+      return;
+    }
+    // Demo: deposit older than 24h so withdraw is unlocked by default.
+    setLastDepositAt(new Date(Date.now() - 48 * 60 * 60 * 1000));
+  }, [edge]);
 
   const isEmpty = useMemo(
     () =>
