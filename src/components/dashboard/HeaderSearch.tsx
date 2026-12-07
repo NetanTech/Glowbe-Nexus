@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { SearchIcon } from "../../../public/svgs/svg";
 import { panel } from "./ui";
 
@@ -125,7 +125,7 @@ export default function HeaderSearch() {
     const onPointer = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
         inputRef.current?.blur();
@@ -139,7 +139,7 @@ export default function HeaderSearch() {
     };
   }, [open]);
 
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
     if (!open || flat.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
