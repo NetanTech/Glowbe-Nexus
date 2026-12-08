@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { readAccessToken } from "@/src/lib/auth-api";
 import { CloseIcon, Logo, MenuIcon } from "../../public/svgs/svg";
 
 const links = [
@@ -14,6 +15,19 @@ const links = [
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  // null until client checks localStorage so we don't flash the wrong CTAs
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const sync = () => setLoggedIn(Boolean(readAccessToken()));
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -55,18 +69,31 @@ export default function Header() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/login"
-            className="hidden rounded-lg px-3 py-2 text-[12px] font-semibold text-foreground transition-colors hover:text-brand sm:inline-flex sm:text-[13px]"
-          >
-            Login
-          </Link>
-          <Link
-            href="/register"
-            className="btn-primary hidden rounded-lg px-3.5 py-2 text-[12px] font-semibold sm:inline-flex sm:px-4 sm:py-2.5 sm:text-[13px]"
-          >
-            Get started
-          </Link>
+          {loggedIn === true ? (
+            <Link
+              href="/dashboard"
+              className="btn-primary hidden rounded-lg px-3.5 py-2 text-[12px] font-semibold sm:inline-flex sm:px-4 sm:py-2.5 sm:text-[13px]"
+            >
+              Dashboard
+            </Link>
+          ) : loggedIn === false ? (
+            <>
+              <Link
+                href="/login"
+                className="hidden rounded-lg px-3 py-2 text-[12px] font-semibold text-foreground transition-colors hover:text-brand sm:inline-flex sm:text-[13px]"
+              >
+                Login
+              </Link>
+              <Link
+                href="/register"
+                className="btn-primary hidden rounded-lg px-3.5 py-2 text-[12px] font-semibold sm:inline-flex sm:px-4 sm:py-2.5 sm:text-[13px]"
+              >
+                Get started
+              </Link>
+            </>
+          ) : (
+            <span className="hidden h-9 w-[148px] sm:inline-block" aria-hidden />
+          )}
 
           <button
             type="button"
@@ -100,20 +127,32 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
-            <Link
-              href="/login"
-              className="mt-2 rounded-lg px-4 py-3 text-center text-sm font-semibold text-foreground"
-              onClick={() => setMenuOpen(false)}
-            >
-              Login
-            </Link>
-            <Link
-              href="/register"
-              className="btn-primary rounded-lg px-4 py-3 text-center text-sm font-semibold"
-              onClick={() => setMenuOpen(false)}
-            >
-              Get started
-            </Link>
+            {loggedIn === true ? (
+              <Link
+                href="/dashboard"
+                className="btn-primary mt-2 rounded-lg px-4 py-3 text-center text-sm font-semibold"
+                onClick={() => setMenuOpen(false)}
+              >
+                Dashboard
+              </Link>
+            ) : loggedIn === false ? (
+              <>
+                <Link
+                  href="/login"
+                  className="mt-2 rounded-lg px-4 py-3 text-center text-sm font-semibold text-foreground"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className="btn-primary rounded-lg px-4 py-3 text-center text-sm font-semibold"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Get started
+                </Link>
+              </>
+            ) : null}
           </nav>
         </div>
       ) : null}
