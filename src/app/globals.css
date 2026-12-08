@@ -21,15 +21,37 @@
   --color-line: var(--line);
   --color-surface: var(--surface);
   --font-sans: var(--font-plus-jakarta);
+  --font-dm: var(--font-dm-sans);
 }
 
 html {
   scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
+  scrollbar-width: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .site-shell {
