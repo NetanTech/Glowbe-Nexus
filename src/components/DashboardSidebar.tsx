@@ -46,11 +46,11 @@ export default function DashboardSidebar({
 
   return (
     <aside
-      className={`fixed top-0 left-0 z-50 flex h-full w-[228px] shrink-0 flex-col bg-brand px-4 py-6 text-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+      className={`fixed top-0 left-0 z-50 flex h-full w-[228px] shrink-0 flex-col bg-brand px-4 pb-6 pt-6 text-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 lg:pt-6 ${
         isOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div className="mb-7 flex items-center justify-between px-2">
+      <div className="mb-7 flex h-11 items-center justify-between px-2">
         <Link href="/" className="brightness-0 invert" onClick={onClose}>
           <Logo className="h-7 w-auto" />
         </Link>

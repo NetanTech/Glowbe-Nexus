@@ -35,7 +35,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[24px] bg-white">
         <DashboardHeader onMenuClick={() => setIsSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="no-scrollbar flex-1 overflow-y-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+          {children}
+        </main>
       </div>
       <Suspense fallback={null}>
         <SessionTimeout />
