@@ -43,7 +43,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-xl ${width}`}
+        className={`no-scrollbar max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-xl ${width}`}
       >
         {children}
       </div>
