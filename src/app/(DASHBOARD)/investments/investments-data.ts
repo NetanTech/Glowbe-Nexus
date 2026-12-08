@@ -181,11 +181,17 @@ export function getPlacement(id: string) {
   return placements.find((p) => p.id === id) ?? null;
 }
 
-export function getDailyGrowth(id: string, noticeGiven = false) {
+export function getDailyGrowth(id: string, noticeGiven = false): DailyGrowthRow[] {
   if (noticeGiven) {
-    return noticeDailyGrowthById[id] ?? noticeDailyGrowthById["INV-24817"] ?? getDailyGrowth(id);
+    return (
+      noticeDailyGrowthById[id] ??
+      noticeDailyGrowthById["INV-24817"] ??
+      dailyGrowthById[id] ??
+      dailyGrowthById["INV-24817"] ??
+      []
+    );
   }
-  return dailyGrowthById[id] ?? dailyGrowthById["INV-24817"];
+  return dailyGrowthById[id] ?? dailyGrowthById["INV-24817"] ?? [];
 }
 
 export function getReminders(id: string) {

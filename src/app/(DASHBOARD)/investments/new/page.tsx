@@ -1980,14 +1980,14 @@ export default function NewInvestmentPage() {
                 You&apos;re verified
               </h2>
               <p className="mt-2 max-w-[340px] text-[13px] leading-relaxed text-[#667085]">
-                Thanks, Isaac. You can now invest and withdraw. You won&apos;t need to verify again.
+                Thanks, John. You can now invest and withdraw. You won&apos;t need to verify again.
               </p>
             </div>
 
             <dl className="space-y-3 rounded-xl bg-[#F6F7F9] p-4 text-[13px]">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#8B93A1]">Verified name</dt>
-                <dd className="font-medium text-[#1B2430]">Isaac Adeyemi</dd>
+                <dd className="font-medium text-[#1B2430]">John Doe</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#8B93A1]">Method</dt>

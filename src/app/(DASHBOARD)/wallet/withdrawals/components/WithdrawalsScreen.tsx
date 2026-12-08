@@ -27,8 +27,8 @@ const WITHDRAWALS: Withdrawal[] = [
   {
     reference: "WDR-41C77P0B",
     amountUsd: 3000,
-    destination: "PayPal · i•••••i@gmail.com",
-    destinationLong: "PayPal · i•••••i@gmail.com",
+    destination: "PayPal · j•••••e@gmail.com",
+    destinationLong: "PayPal · j•••••e@gmail.com",
     requested: "12 Oct 2026, 10:02 WAT",
     reviewed: "12 Oct 2026, 18:40 WAT",
     status: "Paid",
@@ -43,13 +43,13 @@ const WITHDRAWALS: Withdrawal[] = [
     returnedAt: "25 Nov 2026, 10:21 WAT",
     status: "Rejected",
     rejectReason:
-      "The name on the Chase account (I. Adeyemi Ventures LLC) doesn't match your verified name, Isaac Adeyemi. Withdrawals can only go to accounts in your own name.",
+      "The name on the Chase account (J. Doe Ventures LLC) doesn't match your verified name, John Doe. Withdrawals can only go to accounts in your own name.",
   },
   {
     reference: "WDR-36Z02M4Q",
     amountUsd: 400,
-    destination: "PayPal · i•••••i@gmail.com",
-    destinationLong: "PayPal · i•••••i@gmail.com",
+    destination: "PayPal · j•••••e@gmail.com",
+    destinationLong: "PayPal · j•••••e@gmail.com",
     requested: "18 Aug 2026, 16:21 WAT",
     status: "Cancelled",
   },

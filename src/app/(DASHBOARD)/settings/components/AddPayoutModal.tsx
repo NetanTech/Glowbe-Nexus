@@ -15,7 +15,7 @@ export type PayoutAccount = {
   pendingWithdrawal?: { amount: string; reference: string; status: string };
 };
 
-const VERIFIED_NAME = "Isaac Adeyemi";
+const VERIFIED_NAME = "John Doe";
 
 const NGN_BANKS = [
   "Access Bank",

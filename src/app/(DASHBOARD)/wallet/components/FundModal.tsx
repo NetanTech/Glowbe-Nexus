@@ -67,7 +67,7 @@ const BANK = {
   bank: "Moniepoint MFB",
   display: "5012 846 391",
   number: "5012846391",
-  name: "Glowbe Nexus / Isaac Adeyemi",
+  name: "Glowbe Nexus / John Doe",
 };
 
 function CopyButton({ text }: { text: string }) {

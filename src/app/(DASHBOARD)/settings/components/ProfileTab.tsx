@@ -12,9 +12,9 @@ import DeleteAccountModal, { ACCOUNT_BLOCKERS } from "./DeleteAccountModal";
 type Profile = { firstName: string; lastName: string; email: string; phone: string; currency: DisplayCurrency };
 
 const SAVED: Profile = {
-  firstName: "Isaac",
-  lastName: "Adeyemi",
-  email: "isaac.adeyemi@gmail.com",
+  firstName: "John",
+  lastName: "Doe",
+  email: "john.doe@gmail.com",
   phone: "+234 803 214 4471",
   currency: "NGN",
 };
@@ -230,7 +230,7 @@ export default function ProfileTab() {
               <div>
                 <p className="text-[13px] font-semibold text-[#166534]">You&apos;re verified</p>
                 <p className="text-[11px] text-[#15803D]">
-                  Verified by Dojah on 12 Mar 2026 · BVN + selfie liveness check · Name matched: Isaac Adeyemi
+                  Verified by Dojah on 12 Mar 2026 · BVN + selfie liveness check · Name matched: John Doe
                 </p>
               </div>
             </div>

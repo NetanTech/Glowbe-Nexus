@@ -53,7 +53,7 @@ export type Subscription = {
   history: BillingEntry[];
 };
 
-export const MASKED_EMAIL = "i•••••i@gmail.com";
+export const MASKED_EMAIL = "j•••••e@gmail.com";
 
 export const STATUS_STYLE: Record<PurchaseStatus, string> = {
   Active: "bg-[#E7F6EC] text-[#16A34A]",

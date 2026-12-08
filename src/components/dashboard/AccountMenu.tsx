@@ -21,15 +21,15 @@ import { panel } from "./ui";
 
 function initialsFrom(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "IA";
+  if (parts.length === 0) return "JD";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export default function AccountMenu() {
   const router = useRouter();
-  const [fullName, setFullName] = useState("Isaac Adeyemi");
-  const [email, setEmail] = useState("isaac.adeyemi@gmail.com");
+  const [fullName, setFullName] = useState("John Doe");
+  const [email, setEmail] = useState("john.doe@gmail.com");
   const [photo, setPhoto] = useState<string | null>(null);
   const [verified, setVerified] = useState(true);
   const [currency, setCurrency] = useState<DisplayCurrency>("NGN");

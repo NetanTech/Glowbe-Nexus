@@ -7,7 +7,7 @@ import GrowthChart from "./GrowthChart";
 import ProfileChecklist from "./ProfileChecklist";
 
 export default function DashboardHome() {
-  const [name, setName] = useState("Isaac");
+  const [name, setName] = useState("John");
 
   useEffect(() => {
     fetchCurrentUser()

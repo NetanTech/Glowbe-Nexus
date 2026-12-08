@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { readAccessToken } from "@/src/lib/auth-api";
+import AccountMenu from "@/src/components/dashboard/AccountMenu";
 import { CloseIcon, Logo, MenuIcon } from "../../public/svgs/svg";
 
 const links = [
@@ -70,12 +71,15 @@ export default function Header() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           {loggedIn === true ? (
-            <Link
-              href="/dashboard"
-              className="btn-primary hidden rounded-lg px-3.5 py-2 text-[12px] font-semibold sm:inline-flex sm:px-4 sm:py-2.5 sm:text-[13px]"
-            >
-              Dashboard
-            </Link>
+            <>
+              <Link
+                href="/dashboard"
+                className="btn-primary hidden rounded-lg px-3.5 py-2 text-[12px] font-semibold sm:inline-flex sm:px-4 sm:py-2.5 sm:text-[13px]"
+              >
+                Dashboard
+              </Link>
+              <AccountMenu />
+            </>
           ) : loggedIn === false ? (
             <>
               <Link
@@ -92,7 +96,7 @@ export default function Header() {
               </Link>
             </>
           ) : (
-            <span className="hidden h-9 w-[148px] sm:inline-block" aria-hidden />
+            <span className="hidden h-10 w-[200px] sm:inline-block" aria-hidden />
           )}
 
           <button

@@ -45,11 +45,11 @@ type Payout = { id: string; title: string; sub: string; eta: string; short: stri
 
 const PAYOUTS: Record<Currency, Payout[]> = {
   USD: [
-    { id: "chase", title: "Chase Bank · Checking •••• 6620", sub: "Isaac Adeyemi · 1–2 business days after approval", eta: "1–2 business days after approval", short: "Chase Bank •••• 6620", icon: "bank" },
-    { id: "paypal", title: "PayPal · i•••••i@gmail.com", sub: "Usually within 24 hours after approval", eta: "Usually within 24 hours after approval", short: "PayPal", icon: "card" },
+    { id: "chase", title: "Chase Bank · Checking •••• 6620", sub: "John Doe · 1–2 business days after approval", eta: "1–2 business days after approval", short: "Chase Bank •••• 6620", icon: "bank" },
+    { id: "paypal", title: "PayPal · j•••••e@gmail.com", sub: "Usually within 24 hours after approval", eta: "Usually within 24 hours after approval", short: "PayPal", icon: "card" },
   ],
   NGN: [
-    { id: "gtb", title: "GTBank · Savings •••• 4410", sub: "Isaac Adeyemi · Within 24 hours after approval", eta: "Within 24 hours after approval", short: "GTBank •••• 4410", icon: "bank" },
+    { id: "gtb", title: "GTBank · Savings •••• 4410", sub: "John Doe · Within 24 hours after approval", eta: "Within 24 hours after approval", short: "GTBank •••• 4410", icon: "bank" },
   ],
 };
 
