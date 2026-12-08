@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import ChatWidget from "@/src/components/ChatWidget";
 import "./globals.css";
 
@@ -11,6 +11,13 @@ const plusJakarta = Plus_Jakarta_Sans({
   adjustFontFallback: true,
 });
 
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Glowbe Nexus | Build your financial future with intention",
   description:
@@ -19,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} h-full antialiased`}>
+    <html lang="en" className={`${plusJakarta.variable} ${dmSans.variable} h-full antialiased`}>
       <body className={`${plusJakarta.className} flex min-h-full flex-col text-foreground`}>
         {children}
         <ChatWidget />
