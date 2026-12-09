@@ -42,9 +42,12 @@ export type BillingEntry = { date: string; status: "Paid" | "Failed" };
 
 export type Subscription = {
   id: string;
+  tierId: string;
+  tierName: string;
   state: "active" | "failed" | "cancelled";
   amount: number;
-  card: { brand: string; last4: string; exp: string };
+  currency: "USD" | "NGN";
+  paymentMethod: string;
   nextCharge: string;
   accessUntil: string;
   retryOn: string;
@@ -64,56 +67,41 @@ export const STATUS_STYLE: Record<PurchaseStatus, string> = {
   Cancelled: "bg-[#F2F4F7] text-[#667085]",
 };
 
-export const INITIAL_SUBSCRIPTION: Subscription = {
-  id: "SUB-30418",
-  state: "failed",
-  amount: 99,
-  card: { brand: "Visa", last4: "4821", exp: "08/28" },
-  nextCharge: "01 Dec 2026",
-  accessUntil: "08 Dec 2026",
-  retryOn: "03 Dec 2026",
-  failedOn: "01 Dec",
-  memberSince: "01 Aug 2026",
-  history: [
-    { date: "01 Dec 2026", status: "Failed" },
-    { date: "01 Nov 2026", status: "Paid" },
-    { date: "01 Oct 2026", status: "Paid" },
-    { date: "01 Sep 2026", status: "Paid" },
-    { date: "01 Aug 2026", status: "Paid" },
-  ],
-};
-
-const mentorshipBase: Omit<Purchase, "meta" | "status" | "note" | "noteTone" | "cta"> = {
-  id: "SUB-30418",
-  title: "Group Mentorship",
-  badge: "Mentorship",
-  category: "Mentorship",
-  icon: "people",
-  price: "$99.00 / month",
-  currency: "USD",
-  amount: 99,
-  linkLabel: "WhatsApp community",
-  linkHost: "WhatsApp",
-  url: "https://chat.whatsapp.com/KxP9aL2mQ7vR",
-  plan: "Monthly",
-  paidWith: "Card · Visa •••• 4821 (Stripe)",
-  purchasedAt: "01 Aug 2026, 10:12 WAT",
-  linkDeliveredAt: "01 Aug 2026, 10:13 WAT",
-};
-
-/** The mentorship card changes with the subscription's billing state. */
-export function mentorshipPurchase(sub: Subscription): Purchase {
-  const card = `${sub.card.brand} •••• ${sub.card.last4}`;
-  const base = { ...mentorshipBase, paidWith: `Card · ${card} (Stripe)` };
+/** Build a Purchase card from an active/failed/cancelled mentorship subscription + latest purchase row. */
+export function mentorshipPurchaseFromSub(
+  sub: Subscription,
+  access?: { url: string; linkLabel: string; linkHost: string; paidWith?: string; purchasedAt?: string },
+): Purchase {
+  const priceLabel =
+    (sub.currency === "USD" ? "$" : "₦") +
+    sub.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+    " / month";
+  const base: Omit<Purchase, "meta" | "status" | "note" | "noteTone" | "cta"> = {
+    id: sub.id,
+    title: sub.tierName,
+    badge: "Mentorship",
+    category: "Mentorship",
+    icon: "people",
+    price: priceLabel,
+    currency: sub.currency,
+    amount: sub.amount,
+    linkLabel: access?.linkLabel || "WhatsApp community",
+    linkHost: access?.linkHost || "WhatsApp",
+    url: access?.url || "",
+    plan: "Monthly",
+    paidWith: access?.paidWith || sub.paymentMethod,
+    purchasedAt: access?.purchasedAt || sub.memberSince,
+    linkDeliveredAt: access?.purchasedAt || sub.memberSince,
+  };
 
   if (sub.state === "failed") {
     return {
       ...base,
-      meta: `Monthly · retry ${sub.retryOn} · access until ${sub.accessUntil} · ${sub.id}`,
+      meta: `Monthly · renew from wallet · access until ${sub.accessUntil} · ${sub.id}`,
       status: "Payment failed",
-      note: `Renewal failed on ${sub.failedOn}. Your link keeps working during the retry period.`,
-      noteTone: "ok",
-      cta: { label: "Update card", action: "billing" },
+      note: `Period ended ${sub.failedOn}. Renew from your ${sub.currency} wallet to restore community access.`,
+      noteTone: "warn",
+      cta: { label: "Manage billing", action: "billing", primary: true },
       accessEnds: sub.accessUntil,
     };
   }
@@ -134,7 +122,7 @@ export function mentorshipPurchase(sub: Subscription): Purchase {
     ...base,
     meta: `Monthly · renews ${sub.nextCharge} · Member since ${sub.memberSince} · ${sub.id}`,
     status: "Active",
-    note: `Link delivered to ${MASKED_EMAIL}`,
+    note: `Community link is ready in this purchase.`,
     noteTone: "ok",
     cta: { label: "Manage billing", action: "billing" },
     accessEnds: sub.accessUntil,

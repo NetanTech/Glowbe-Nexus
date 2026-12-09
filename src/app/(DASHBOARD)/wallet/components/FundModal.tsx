@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthApiError } from "@/src/lib/auth-api";
+import {
+  createMoniepointAccount,
+  fetchMoniepointAccount,
+  initializePaystackFunding,
+  type MoniepointAccount,
+} from "@/src/lib/wallet-api";
 import Modal, {
   AmountField,
   DetailsBox,
@@ -63,13 +70,6 @@ const MIN: Record<Currency, number> = { NGN: 1000, USD: 10 };
 const RATE_LOCK_MS = 15 * 60_000;
 const NEW_RATE = 1458.1;
 
-const BANK = {
-  bank: "Moniepoint MFB",
-  display: "5012 846 391",
-  number: "5012846391",
-  name: "Glowbe Nexus / John Doe",
-};
-
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -97,7 +97,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function FundModal() {
   const router = useRouter();
-  const { currency: initial, wallets, transactions, closeModal, startDeposit } = useWallet();
+  const { currency: initial, wallets, transactions, closeModal, startDeposit, refreshWallets } = useWallet();
 
   const [step, setStep] = useState<Step>("form");
   const [ccy, setCcy] = useState<Currency>(initial);
@@ -108,12 +108,47 @@ export default function FundModal() {
   const [rate, setRate] = useState(USD_NGN_RATE);
   const [ratesLive, setRatesLive] = useState(true);
   const [startedAt, setStartedAt] = useState(() => new Date(0));
+  const [payPending, setPayPending] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [vaAccount, setVaAccount] = useState<MoniepointAccount | null>(null);
+  const [vaLoading, setVaLoading] = useState(false);
+  const [vaError, setVaError] = useState("");
+  const [needsId, setNeedsId] = useState(false);
+  const [bvn, setBvn] = useState("");
 
   useEffect(() => {
     const now = new Date();
     setLockedAt(now);
     setStartedAt(now);
   }, []);
+
+  useEffect(() => {
+    if (step !== "transfer") return;
+    let cancelled = false;
+    setVaLoading(true);
+    setVaError("");
+    setNeedsId(false);
+    fetchMoniepointAccount()
+      .then((account) => {
+        if (cancelled) return;
+        setVaAccount(account);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof AuthApiError && err.status === 404) {
+          setNeedsId(true);
+          setVaAccount(null);
+          return;
+        }
+        setVaError(err instanceof Error ? err.message : "Could not load your Moniepoint account");
+      })
+      .finally(() => {
+        if (!cancelled) setVaLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step]);
 
   const amount = toNumber(raw);
   const methods = METHODS[ccy];
@@ -156,12 +191,38 @@ export default function FundModal() {
     setStep("review");
   }
 
-  function attemptPay() {
+  async function attemptPay() {
     const age = Date.now() - lockedAt.getTime();
     if (age > RATE_LOCK_MS || !ratesLive) {
       setStep("rateUpdated");
       return;
     }
+
+    // PRD: NGN card funding via Paystack. Credit only after webhook/verify, not on redirect alone.
+    if (ccy === "NGN" && (method === "card" || method === "flutterwave")) {
+      if (method === "flutterwave") {
+        setPayError("Flutterwave funding is next. Use Paystack (debit card) for NGN for now.");
+        return;
+      }
+      setPayPending(true);
+      setPayError("");
+      try {
+        const init = await initializePaystackFunding({ amount, currency: "NGN", channel: "card" });
+        setReference(init.reference);
+        window.location.href = init.authorizationUrl;
+        return;
+      } catch (err) {
+        setPayError(err instanceof AuthApiError || err instanceof Error ? err.message : "Could not start Paystack");
+        setPayPending(false);
+        return;
+      }
+    }
+
+    if (ccy === "USD") {
+      setPayError("USD card funding (Stripe / PayPal) is next. NGN wallets stay separate.");
+      return;
+    }
+
     beginPayment("success");
   }
 
@@ -207,12 +268,31 @@ export default function FundModal() {
   }
 
   async function shareDetails() {
-    const details = `Bank: ${BANK.bank}\nAccount number: ${BANK.number}\nAccount name: ${BANK.name}`;
+    if (!vaAccount) return;
+    const details = `Bank: ${vaAccount.bankName}\nAccount number: ${vaAccount.accountNumber}\nAccount name: ${vaAccount.accountName}`;
     try {
       if (navigator.share) await navigator.share({ title: "My Glowbe account", text: details });
       else await navigator.clipboard.writeText(details);
     } catch {
       /* cancelled */
+    }
+  }
+
+  async function createVirtualAccount() {
+    if (bvn.replace(/\D/g, "").length !== 11) {
+      setVaError("Enter a valid 11-digit BVN");
+      return;
+    }
+    setVaLoading(true);
+    setVaError("");
+    try {
+      const result = await createMoniepointAccount({ bvn: bvn.replace(/\D/g, "") });
+      setVaAccount(result.account);
+      setNeedsId(false);
+    } catch (err) {
+      setVaError(err instanceof Error ? err.message : "Could not create Moniepoint account");
+    } finally {
+      setVaLoading(false);
     }
   }
 
@@ -222,65 +302,108 @@ export default function FundModal() {
       <Modal label="Transfer to your Glowbe account" onClose={closeModal}>
         <ModalHeader
           title="Transfer to your Glowbe account"
-          subtitle="Send any amount from your bank app. This account is yours alone."
+          subtitle="Send any amount from your bank app. This Moniepoint account is yours alone and only credits your NGN wallet."
           onClose={closeModal}
         />
         <Steps current={2} />
 
-        <div className="rounded-xl bg-[#2A4670] p-4 text-white">
-          <p className="text-[10px] text-white/60">Bank</p>
-          <p className="mt-1 text-[14px] font-semibold">{BANK.bank}</p>
-          <hr className="my-3 border-white/15" />
-          <p className="text-[10px] text-white/60">Account number</p>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <p className="text-[20px] font-semibold tracking-wide">{BANK.display}</p>
-            <CopyButton text={BANK.number} />
+        {vaLoading && !vaAccount ? (
+          <div className="h-40 animate-pulse rounded-xl bg-[#F2F4F7]" />
+        ) : needsId ? (
+          <div>
+            <Notice icon="info">
+              First time setup: Moniepoint needs your BVN to issue a dedicated virtual account. We send it to Monnify only
+              for account creation.
+            </Notice>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[12px] font-medium text-[#1B2430]">BVN</span>
+              <input
+                inputMode="numeric"
+                maxLength={11}
+                value={bvn}
+                onChange={(e) => setBvn(e.target.value.replace(/\D/g, "").slice(0, 11))}
+                placeholder="11-digit BVN"
+                className="w-full rounded-xl border border-[#E7EAF0] bg-[#F8F9FB] px-4 py-3 text-[14px] outline-none focus:border-[#23406A] focus:bg-white"
+              />
+            </label>
+            {vaError ? <p className="mt-2 text-[12px] text-[#DC2626]">{vaError}</p> : null}
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setStep("form")} className={btnSecondary}>
+                Back
+              </button>
+              <button type="button" disabled={vaLoading || bvn.length !== 11} onClick={createVirtualAccount} className={btnPrimary}>
+                {vaLoading ? "Creating…" : "Create account"}
+              </button>
+            </div>
           </div>
-          <hr className="my-3 border-white/15" />
-          <p className="text-[10px] text-white/60">Account name</p>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <p className="text-[14px] font-semibold">{BANK.name}</p>
-            <CopyButton text={BANK.name} />
+        ) : vaAccount ? (
+          <>
+            <div className="rounded-xl bg-[#2A4670] p-4 text-white">
+              <p className="text-[10px] text-white/60">Bank</p>
+              <p className="mt-1 text-[14px] font-semibold">{vaAccount.bankName}</p>
+              <hr className="my-3 border-white/15" />
+              <p className="text-[10px] text-white/60">Account number</p>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <p className="text-[20px] font-semibold tracking-wide">{vaAccount.displayNumber}</p>
+                <CopyButton text={vaAccount.accountNumber} />
+              </div>
+              <hr className="my-3 border-white/15" />
+              <p className="text-[10px] text-white/60">Account name</p>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <p className="text-[14px] font-semibold">{vaAccount.accountName}</p>
+                <CopyButton text={vaAccount.accountName} />
+              </div>
+            </div>
+
+            <p className="mb-2.5 mt-5 text-[12px] font-semibold text-[#1B2430]">How it works</p>
+            <ol className="space-y-2.5 text-[12px] text-[#1B2430]">
+              {[
+                "Copy the account number and open your bank app.",
+                "Transfer any amount in naira. There's no fee from Glowbe Nexus.",
+                "Your NGN wallet is credited only after Moniepoint confirms the transfer.",
+              ].map((text, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EEF0F4] text-[10px]">
+                    {i + 1}
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-4">
+              <Notice icon="info" tone="warn">
+                Only send naira (NGN) to this account. It never credits your USD wallet.
+              </Notice>
+            </div>
+
+            <div className="mt-4 flex gap-3">
+              <button type="button" onClick={shareDetails} className={btnSecondary}>
+                Share details
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!(amount > 0)) setRaw("500000");
+                  beginPayment("awaiting", makeReference("DEP"));
+                  void refreshWallets();
+                }}
+                className={btnPrimary}
+              >
+                I&apos;ve sent the money
+              </button>
+            </div>
+          </>
+        ) : (
+          <div>
+            <Notice tone="danger" icon="warning">
+              {vaError || "Could not load your dedicated Moniepoint account."}
+            </Notice>
+            <button type="button" onClick={() => setStep("form")} className={`${btnSecondary} mt-4 w-full`}>
+              Back
+            </button>
           </div>
-        </div>
-
-        <p className="mb-2.5 mt-5 text-[12px] font-semibold text-[#1B2430]">How it works</p>
-        <ol className="space-y-2.5 text-[12px] text-[#1B2430]">
-          {[
-            "Copy the account number and open your bank app.",
-            "Transfer any amount in naira. There's no fee from Glowbe Nexus.",
-            "Your NGN wallet is credited as soon as Moniepoint confirms. We'll notify you.",
-          ].map((text, i) => (
-            <li key={i} className="flex items-center gap-3">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EEF0F4] text-[10px]">
-                {i + 1}
-              </span>
-              {text}
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-4">
-          <Notice icon="info" tone="warn">
-            Only send naira (NGN) to this account. Transfers from accounts not in your name may be returned.
-          </Notice>
-        </div>
-
-        <div className="mt-4 flex gap-3">
-          <button type="button" onClick={shareDetails} className={btnSecondary}>
-            Share details
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!(amount > 0)) setRaw("500000");
-              beginPayment("awaiting", makeReference("DEP"));
-            }}
-            className={btnPrimary}
-          >
-            I&apos;ve sent the money
-          </button>
-        </div>
+        )}
       </Modal>
     );
   }
@@ -398,17 +521,24 @@ export default function FundModal() {
         <hr className="my-3 border-[#E7EAF0]" />
         <InfoRow strong label="Wallet credited" value={formatMoney(amount, ccy)} />
 
+        {payError ? <p className="mt-4 text-[12px] text-[#DC2626]">{payError}</p> : null}
+
         <div className="mt-5 flex gap-3">
-          <button type="button" onClick={() => setStep("form")} className={btnSecondary}>
+          <button type="button" onClick={() => setStep("form")} className={btnSecondary} disabled={payPending}>
             Back
           </button>
-          <button type="button" onClick={attemptPay} className={`${btnPrimary} flex items-center justify-center gap-2`}>
+          <button
+            type="button"
+            onClick={attemptPay}
+            disabled={payPending}
+            className={`${btnPrimary} flex items-center justify-center gap-2`}
+          >
             <Icon name="lock" size={14} />
-            Pay {formatMoney(amount, ccy)}
+            {payPending ? "Redirecting…" : `Pay ${formatMoney(amount, ccy)}`}
           </button>
         </div>
         <p className="mt-4 text-center text-[10px] text-[#8B93A1]">
-          Payments are processed securely by {provider}. Glowbe Nexus never stores your full card details.
+          Payments are processed securely by {provider}. Your {ccy} wallet is credited only after payment is verified.
         </p>
       </Modal>
     );

@@ -911,3 +911,272 @@ export function EyesSlashIcon({ size = 20, ...props }: SidebarIconProps) {
     </svg>
   );
 }
+
+export function MyPurchaseEmptyIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="170"
+      height="66"
+      viewBox="0 0 170 66"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      {...props}
+    >
+      <g clipPath="url(#clip0_purchase_empty)">
+        <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+        <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M44.6666 38.5293V24.4477C44.6666 23.0477 43.5233 22.0093 42.135 22.126H42.065C39.615 22.336 35.8933 23.5843 33.8166 24.891L33.6183 25.0193C33.28 25.2293 32.72 25.2293 32.3816 25.0193L32.09 24.8443C30.0133 23.5493 26.3033 22.3127 23.8533 22.1143C22.465 21.9977 21.3333 23.0477 21.3333 24.436V38.5293C21.3333 39.6493 22.2433 40.6993 23.3633 40.8393L23.7016 40.886C26.2333 41.2243 30.1416 42.5077 32.3816 43.7327L32.4283 43.756C32.7433 43.931 33.245 43.931 33.5483 43.756C35.7883 42.5193 39.7083 41.2243 42.2516 40.886L42.6366 40.8393C43.7566 40.6993 44.6666 39.6493 44.6666 38.5293Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path d="M33 25.4043V42.9043" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <path d="M28.0417 28.9043H25.4167" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <path d="M28.9167 32.4043H25.4167" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <rect x="53.5" y="1.5" width="63" height="63" rx="14.5" fill="#2A446B" />
+        <rect x="53.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M92 27.354C91.93 27.3423 91.8483 27.3423 91.7783 27.354C90.1683 27.2957 88.885 25.9773 88.885 24.344C88.885 22.6757 90.2267 21.334 91.895 21.334C93.5633 21.334 94.905 22.6873 94.905 24.344C94.8933 25.9773 93.61 27.2957 92 27.354Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M90.7983 35.8475C92.3966 36.1158 94.1583 35.8358 95.395 35.0075C97.04 33.9108 97.04 32.1142 95.395 31.0175C94.1466 30.1892 92.3616 29.9092 90.7633 30.1892"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M77.965 27.354C78.035 27.3423 78.1167 27.3423 78.1867 27.354C79.7967 27.2957 81.08 25.9773 81.08 24.344C81.08 22.6757 79.7383 21.334 78.07 21.334C76.4017 21.334 75.06 22.6873 75.06 24.344C75.0717 25.9773 76.355 27.2957 77.965 27.354Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M79.1667 35.8475C77.5683 36.1158 75.8067 35.8358 74.57 35.0075C72.925 33.9108 72.925 32.1142 74.57 31.0175C75.8183 30.1892 77.6033 29.9092 79.2017 30.1892"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M85 36.0688C84.93 36.0572 84.8483 36.0572 84.7783 36.0688C83.1683 36.0105 81.885 34.6922 81.885 33.0588C81.885 31.3905 83.2267 30.0488 84.895 30.0488C86.5633 30.0488 87.905 31.4022 87.905 33.0588C87.8933 34.6922 86.61 36.0222 85 36.0688Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M81.605 39.7439C79.96 40.8406 79.96 42.6372 81.605 43.7339C83.4717 44.9822 86.5284 44.9822 88.395 43.7339C90.04 42.6372 90.04 40.8406 88.395 39.7439C86.54 38.5072 83.4717 38.5072 81.605 39.7439Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <rect x="105.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+        <rect x="105.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M148.667 36.5007V29.5007C148.667 23.6673 146.333 21.334 140.5 21.334H133.5C127.667 21.334 125.333 23.6673 125.333 29.5007V36.5007C125.333 42.334 127.667 44.6673 133.5 44.6673H140.5C146.333 44.6673 148.667 42.334 148.667 36.5007Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path d="M125.94 27.2949H148.06" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <path d="M132.94 21.4609V27.1309" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <path d="M141.06 21.4609V26.6059" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+        <path
+          d="M134.375 35.8581V34.4581C134.375 32.6615 135.647 31.9265 137.198 32.8248L138.412 33.5248L139.625 34.2248C141.177 35.1231 141.177 36.5931 139.625 37.4915L138.412 38.1915L137.198 38.8915C135.647 39.7898 134.375 39.0548 134.375 37.2581V35.8581V35.8581Z"
+          strokeWidth="1.75"
+          strokeMiterlimit="10"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+      </g>
+      <defs>
+        <clipPath id="clip0_purchase_empty">
+          <rect width="170" height="66" fill="white" />
+        </clipPath>
+      </defs>
+    </svg>
+  );
+}
+
+export function InvestmentEmptyIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="174"
+      height="66"
+      viewBox="0 0 174 66"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      {...props}
+    >
+      <g clipPath="url(#clip0_investment_empty)">
+        <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+        <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M43.395 31.973C43.395 37.678 39.2533 43.0214 33.595 44.5847C33.21 44.6897 32.79 44.6897 32.405 44.5847C26.7466 43.0214 22.605 37.678 22.605 31.973V26.8513C22.605 25.8947 23.3283 24.8097 24.2267 24.448L30.725 21.788C32.1833 21.193 33.8283 21.193 35.2866 21.788L41.785 24.448C42.6717 24.8097 43.4067 25.8947 43.4067 26.8513L43.395 31.973Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path
+          d="M35.3334 31.2503C35.3334 32.539 34.2887 33.5837 33.0001 33.5837C31.7114 33.5837 30.6667 32.539 30.6667 31.2503C30.6667 29.9617 31.7114 28.917 33.0001 28.917C34.2887 28.917 35.3334 29.9617 35.3334 31.2503Z"
+          strokeWidth="1.75"
+          strokeMiterlimit="10"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path
+          d="M33 33.584V37.084"
+          strokeWidth="1.75"
+          strokeMiterlimit="10"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <rect x="55.5" y="1.5" width="63" height="63" rx="14.5" fill="#2A446B" />
+        <rect x="55.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M83.4999 44.6663H90.4999C96.3333 44.6663 98.6666 42.333 98.6666 36.4997V29.4997C98.6666 23.6663 96.3333 21.333 90.4999 21.333H83.4999C77.6666 21.333 75.3333 23.6663 75.3333 29.4997V36.4997C75.3333 42.333 77.6666 44.6663 83.4999 44.6663Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M91.0833 40.5837C92.3667 40.5837 93.4167 39.5337 93.4167 38.2503V27.7503C93.4167 26.467 92.3667 25.417 91.0833 25.417C89.8 25.417 88.75 26.467 88.75 27.7503V38.2503C88.75 39.5337 89.7883 40.5837 91.0833 40.5837Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <path
+          d="M82.9166 40.583C84.1999 40.583 85.2499 39.533 85.2499 38.2497V34.1663C85.2499 32.883 84.1999 31.833 82.9166 31.833C81.6333 31.833 80.5833 32.883 80.5833 34.1663V38.2497C80.5833 39.533 81.6216 40.583 82.9166 40.583Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="white"
+        />
+        <rect x="109.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+        <rect x="109.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+        <path
+          d="M146.25 30.083L141.35 34.983L139.483 32.183L135.75 35.9163"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path
+          d="M143.917 30.083H146.25V32.4163"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+        <path
+          d="M137.5 44.6663H144.5C150.333 44.6663 152.667 42.333 152.667 36.4997V29.4997C152.667 23.6663 150.333 21.333 144.5 21.333H137.5C131.667 21.333 129.333 23.6663 129.333 29.4997V36.4997C129.333 42.333 131.667 44.6663 137.5 44.6663Z"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          stroke="#2A446B"
+        />
+      </g>
+      <defs>
+        <clipPath id="clip0_investment_empty">
+          <rect width="174" height="66" fill="white" />
+        </clipPath>
+      </defs>
+    </svg>
+  );
+}
+
+export function WalletEmptyIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="56"
+      height="56"
+      viewBox="0 0 56 56"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      {...props}
+    >
+      <rect width="56" height="56" rx="28" fill="#EAECF0" />
+      <path
+        d="M39.6666 20.9997V23.823C39.6666 25.6663 38.4999 26.833 36.6566 26.833H32.6666V18.678C32.6666 17.383 33.7283 16.333 35.0233 16.333C36.295 16.3447 37.4616 16.858 38.3016 17.698C39.1416 18.5497 39.6666 19.7163 39.6666 20.9997Z"
+        strokeWidth="1.75"
+        strokeMiterlimit="10"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        stroke="#2A446B"
+      />
+      <path
+        d="M16.3334 22.1663V38.4997C16.3334 39.468 17.43 40.0163 18.2 39.433L20.195 37.9397C20.6617 37.5897 21.315 37.6363 21.735 38.0563L23.6717 40.0047C24.1267 40.4597 24.8734 40.4597 25.3284 40.0047L27.2884 38.0447C27.6967 37.6363 28.35 37.5897 28.805 37.9397L30.8001 39.433C31.5701 40.0047 32.6667 39.4563 32.6667 38.4997V18.6663C32.6667 17.383 33.7167 16.333 35 16.333H22.1667H21C17.5 16.333 16.3334 18.4213 16.3334 20.9997V22.1663Z"
+        strokeWidth="1.75"
+        strokeMiterlimit="10"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        stroke="#2A446B"
+      />
+      <path d="M21 24.5H28" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+      <path d="M21.875 29.167H27.125" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" stroke="#2A446B" />
+    </svg>
+  );
+}
+
+/** Empty-state cluster for Help & Support (ticket / headset / mail). */
+export function SupportEmptyIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="170"
+      height="66"
+      viewBox="0 0 170 66"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      {...props}
+    >
+      <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+      <rect x="1.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+      <path
+        d="M42.5 38.2V27.8c0-4.2-1.7-5.9-5.9-5.9H29.4c-4.2 0-5.9 1.7-5.9 5.9v7.5c0 4.2 1.7 5.9 5.9 5.9h.8l2.4 2.4c.4.4 1.1.1 1.1-.5v-1.9h2.9c4.2 0 5.9-1.7 5.9-5.9Z"
+        stroke="#2A446B"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M30.5 29.5h9M30.5 33.5h6" stroke="#2A446B" strokeWidth="1.75" strokeLinecap="round" />
+
+      <rect x="53.5" y="1.5" width="63" height="63" rx="14.5" fill="#2A446B" />
+      <rect x="53.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+      <path
+        d="M70 35.5V33a10 10 0 0 1 20 0v2.5"
+        stroke="white"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="68.5" y="35" width="5" height="7" rx="2" stroke="white" strokeWidth="1.75" />
+      <rect x="86.5" y="35" width="5" height="7" rx="2" stroke="white" strokeWidth="1.75" />
+      <path d="M91.5 42v1.5a4 4 0 0 1-4 4h-5" stroke="white" strokeWidth="1.75" strokeLinecap="round" />
+
+      <rect x="105.5" y="1.5" width="63" height="63" rx="14.5" fill="#EAECF0" />
+      <rect x="105.5" y="1.5" width="63" height="63" rx="14.5" stroke="white" strokeWidth="3" />
+      <rect x="121" y="24.5" width="32" height="22" rx="4" stroke="#2A446B" strokeWidth="1.75" />
+      <path d="m123 27.5 14 10 14-10" stroke="#2A446B" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -1,85 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { InvestmentEmptyIcon } from "../../../../../public/svgs/svg";
 
 const noteClass =
   "font-dm text-[12px] font-normal leading-[20px] tracking-[-0.02em] text-[#505050]";
 
-/** Iconsax Linear: security-safe */
-function SecuritySafeIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path
-        d="M17.425 9.267c0 4.075-2.958 7.891-7 9.008a2.2 2.2 0 0 1-1.1 0c-4.042-1.117-7-4.933-7-9.008V5.608c0-.683.517-1.458 1.158-1.716l4.642-1.9c1.042-.425 2.217-.425 3.258 0l4.642 1.9c.633.258 1.158 1.033 1.158 1.716l-.008 3.659Z"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11.667 8.75a1.667 1.667 0 1 1-3.334 0 1.667 1.667 0 0 1 3.334 0ZM10 10.417V12.917"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeMiterlimit="10"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Iconsax Linear: chart-2 */
-function Chart2Icon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M9 22h6c5 0 7-2 7-7V9c0-5-2-7-7-7H9C4 2 2 4 2 9v6c0 5 2 7 7 7Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M15.5 18.5c1.1 0 2-.9 2-2v-9c0-1.1-.9-2-2-2s-2 .9-2 2v9a2 2 0 0 0 2 2ZM8.5 18.5c1.1 0 2-.9 2-2V13c0-1.1-.9-2-2-2s-2 .9-2 2v3.5a2 2 0 0 0 2 2Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Iconsax Linear: trend-up */
-function TrendUpIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="m16.5 9.5-4.2 4.2-1.6-2.4-3.2 3.2"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14.5 9.5h2v2"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9 22h6c5 0 7-2 7-7V9c0-5-2-7-7-7H9C4 2 2 4 2 9v6c0 5 2 7 7 7Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Iconsax Linear: strongbox-2 (wallet-adjacent vault look for Fund wallet) */
 function WalletIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -134,28 +60,17 @@ const STEPS = [
 export default function InvestmentsEmpty() {
   return (
     <div className="flex flex-col gap-8 pb-2">
-      <section className="rounded-[12px] border border-[#E7E7E7] bg-white px-5 py-10 text-center sm:px-8 sm:py-12">
-        <div className="mx-auto flex max-w-[520px] flex-col items-center">
-          <div
-            className="inline-flex items-center rounded-full bg-[#F2F4F7] px-3 py-2"
-            aria-hidden
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EAECF0] text-[#2A446B]">
-              <SecuritySafeIcon />
-            </span>
-            <span className="relative z-10 -mx-1 flex h-11 w-11 items-center justify-center rounded-[10px] bg-[#23406A] text-white ring-4 ring-[#F2F4F7]">
-              <Chart2Icon />
-            </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EAECF0] text-[#2A446B]">
-              <TrendUpIcon />
-            </span>
+      <section className="rounded-[12px] border border-[#E7E7E7] bg-white px-5 py-10 text-center sm:px-10 sm:py-12">
+        <div className="mx-auto flex max-w-[560px] flex-col items-center">
+          <div className="flex min-h-[66px] w-full max-w-[174px] items-center justify-center" aria-hidden>
+            <InvestmentEmptyIcon className="h-[66px] w-[174px] shrink-0" />
           </div>
 
-          <h2 className="mt-6 text-[18px] font-semibold tracking-tight text-[#1B2430] sm:text-[20px]">
+          <h2 className="mt-7 text-[18px] font-semibold tracking-tight text-[#1B2430] sm:text-[20px]">
             You haven&apos;t made an investment yet
           </h2>
           <p className="mt-2 text-[13px] leading-relaxed text-[#667085]">
-            Pick a growth portfolio and a 1–5 year tenure. Your growth updates every day and is paid
+            Pick a growth portfolio and a 1-5 year tenure. Your growth updates every day and is paid
             at maturity. Minimum $500 or ₦750,000.
           </p>
 

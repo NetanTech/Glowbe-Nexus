@@ -3,8 +3,14 @@ import type { ReactNode } from "react";
 const paths = {
   ticket: (
     <>
-      <path d="M8.5 2.5a5 5 0 0 1 5 5 5 5 0 0 1-5 5H3.2l1.2-1.8A5 5 0 0 1 8.5 2.5Z" />
-      <path d="M6.3 6.6a2 2 0 0 1 3.6 1.2c0 1.2-1.6 1.4-1.6 2.2" />
+      <path d="M3.5 4.2h9A1.3 1.3 0 0 1 13.8 5.5v2.1a1.4 1.4 0 0 0 0 2.8v2.1a1.3 1.3 0 0 1-1.3 1.3h-9A1.3 1.3 0 0 1 2.2 12.5V10.4a1.4 1.4 0 0 0 0-2.8V5.5A1.3 1.3 0 0 1 3.5 4.2Z" />
+      <path d="M6.2 8h3.6" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M6.4 6.4a1.7 1.7 0 0 1 3.3.8c0 1.1-1.6 1.4-1.6 2.3M8 11.4v.2" />
     </>
   ),
   mail: (
@@ -57,13 +63,18 @@ const paths = {
       <path d="M3 9.5V8a5 5 0 0 1 10 0v1.5" />
       <rect x="2.5" y="9" width="2.5" height="3.5" rx="1" />
       <rect x="11" y="9" width="2.5" height="3.5" rx="1" />
+      <path d="M13 11.5v1A2.5 2.5 0 0 1 10.5 15H8" />
     </>
   ),
-  warning: <path d="M8 2.5 14 13H2ZM8 6.5v3M8 11.2v.1" />,
+  warning: (
+    <>
+      <path d="M8 2.5 14 13H2Z" />
+      <path d="M8 6.5v3M8 11.2v.1" />
+    </>
+  ),
   swap: (
     <>
-      <circle cx="8" cy="8" r="5.5" />
-      <path d="M6 6.5h4.2L9 5.3M10 9.5H5.8L7 10.7" />
+      <path d="M3 5.5h9l-2.2-2.2M13 10.5H4l2.2 2.2" />
     </>
   ),
 } satisfies Record<string, ReactNode>;

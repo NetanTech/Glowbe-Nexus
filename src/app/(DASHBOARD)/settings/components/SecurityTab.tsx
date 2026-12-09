@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { fetchTwoFaStatus } from "@/src/lib/auth-api";
 import { SetIcon, type SetIconName } from "./icons";
 import { IconBadge, Section, btnSmall } from "./ui";
 import ChangePasswordModal from "./ChangePasswordModal";
 import BackupCodesModal from "./BackupCodesModal";
+import Setup2faModal from "./Setup2faModal";
+import Disable2faModal from "./Disable2faModal";
 
 type Session = { id: string; device: string; icon: SetIconName; place: string; ip: string; seen: string; current?: boolean };
 
@@ -53,17 +56,57 @@ const tag = (label: string, tone: "blue" | "grey" | "green") => {
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${tones[tone]}`}>{label}</span>;
 };
 
+function formatEnabledAt(value: string | null) {
+  if (!value) return null;
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(value));
+  } catch {
+    return null;
+  }
+}
+
 export default function SecurityTab() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [codesOpen, setCodesOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [disableOpen, setDisableOpen] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState("14 Aug 2026");
   const [sessions, setSessions] = useState(INITIAL_SESSIONS);
   const [notice, setNotice] = useState("");
+  const [enabled, setEnabled] = useState(false);
+  const [enabledAt, setEnabledAt] = useState<string | null>(null);
+  const [backupRemaining, setBackupRemaining] = useState(0);
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTwoFaStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setEnabled(status.enabled);
+        setEnabledAt(status.enabledAt);
+        setBackupRemaining(status.backupCodesRemaining);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setStatusLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function flash(message: string) {
     setNotice(message);
-    setTimeout(() => setNotice(""), 3000);
+    setTimeout(() => setNotice(""), 3500);
   }
+
+  const enabledLabel = formatEnabledAt(enabledAt);
 
   return (
     <>
@@ -91,44 +134,65 @@ export default function SecurityTab() {
         </Section>
 
         <Section title="Two-factor authentication" description="Adds a second step at sign-in. It's required for every withdrawal.">
-          <p className="flex items-center gap-2 rounded-xl bg-[#E7F6EC] px-4 py-3 text-[12px] font-medium text-[#166534]">
-            <SetIcon name="checkCircle" size={15} />
-            Two-factor authentication is on
-          </p>
-          <div className="mt-3 divide-y divide-[#F2F4F7] rounded-xl border border-[#ECEEF2]">
-            <Row
-              icon="device"
-              title="Authenticator app"
-              tag={tag("Primary", "blue")}
-              detail="Google Authenticator · added 12 Mar 2026"
-              action={
-                <button type="button" onClick={() => flash("We've emailed you a secure link to set up a new authenticator app.")} className={btnSmall}>
-                  Reset
-                </button>
-              }
-            />
-            <Row
-              icon="sms"
-              title="SMS code"
-              tag={tag("Backup", "grey")}
-              detail="+234 803 ••• 4471 · 6-digit code, expires in 5 min"
-              action={
-                <button type="button" onClick={() => flash("Update your phone number on the Profile tab to change where SMS codes go.")} className={btnSmall}>
-                  Change
-                </button>
-              }
-            />
-            <Row
-              icon="key"
-              title="Backup codes"
-              detail="8 of 10 single-use codes remaining"
-              action={
-                <button type="button" onClick={() => setCodesOpen(true)} className={btnSmall}>
-                  View codes
-                </button>
-              }
-            />
-          </div>
+          {statusLoading ? (
+            <div className="h-24 animate-pulse rounded-xl bg-[#F8F9FB]" />
+          ) : enabled ? (
+            <>
+              <p className="flex items-center gap-2 rounded-xl bg-[#E7F6EC] px-4 py-3 text-[12px] font-medium text-[#166534]">
+                <SetIcon name="checkCircle" size={15} />
+                Two-factor authentication is on
+              </p>
+              <div className="mt-3 divide-y divide-[#F2F4F7] rounded-xl border border-[#ECEEF2]">
+                <Row
+                  icon="device"
+                  title="Authenticator app"
+                  tag={tag("Primary", "blue")}
+                  detail={enabledLabel ? `Google Authenticator · added ${enabledLabel}` : "Google Authenticator or Authy"}
+                  action={
+                    <button type="button" onClick={() => setDisableOpen(true)} className={btnSmall}>
+                      Turn off
+                    </button>
+                  }
+                />
+                <Row
+                  icon="key"
+                  title="Backup codes"
+                  detail={`${backupRemaining} of 10 single-use codes remaining`}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFreshCodes(null);
+                        setCodesOpen(true);
+                      }}
+                      className={btnSmall}
+                    >
+                      Manage
+                    </button>
+                  }
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="rounded-xl bg-[#FEF4E2] px-4 py-3 text-[12px] font-medium text-[#B54708]">
+                Two-factor authentication is off. Turn it on to protect withdrawals and sign-in.
+              </p>
+              <div className="mt-3 rounded-xl border border-[#ECEEF2]">
+                <Row
+                  icon="device"
+                  title="Authenticator app"
+                  tag={tag("Recommended", "blue")}
+                  detail="Google Authenticator, Authy, or similar. Works offline."
+                  action={
+                    <button type="button" onClick={() => setSetupOpen(true)} className={btnSmall}>
+                      Set up
+                    </button>
+                  }
+                />
+              </div>
+            </>
+          )}
         </Section>
 
         <Section
@@ -189,7 +253,50 @@ export default function SecurityTab() {
         />
       )}
 
-      {codesOpen && <BackupCodesModal onClose={() => setCodesOpen(false)} />}
+      {setupOpen && (
+        <Setup2faModal
+          onClose={() => setSetupOpen(false)}
+          onEnabled={(backupCodes) => {
+            setSetupOpen(false);
+            setEnabled(true);
+            setEnabledAt(new Date().toISOString());
+            setBackupRemaining(backupCodes.length);
+            setFreshCodes(backupCodes);
+            setCodesOpen(true);
+            flash("Two-factor authentication is on.");
+          }}
+        />
+      )}
+
+      {disableOpen && (
+        <Disable2faModal
+          onClose={() => setDisableOpen(false)}
+          onDisabled={() => {
+            setDisableOpen(false);
+            setEnabled(false);
+            setEnabledAt(null);
+            setBackupRemaining(0);
+            setFreshCodes(null);
+            flash("Two-factor authentication has been turned off.");
+          }}
+        />
+      )}
+
+      {codesOpen && (
+        <BackupCodesModal
+          onClose={() => {
+            setCodesOpen(false);
+            setFreshCodes(null);
+          }}
+          remaining={backupRemaining}
+          freshCodes={freshCodes}
+          onRegenerated={(codes, remaining) => {
+            setFreshCodes(codes);
+            setBackupRemaining(remaining);
+            flash("New backup codes generated.");
+          }}
+        />
+      )}
     </>
   );
 }

@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { PIcon } from "./icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchMyPurchases, type AcademyPurchase } from "@/src/lib/academy-api";
+import {
+  cancelMentorship,
+  fetchMySubscriptions,
+  renewMentorship,
+  type MentorshipSubscription,
+} from "@/src/lib/mentorship-api";
+import { PIcon, type PIconName } from "./icons";
 import PurchaseCard from "./PurchaseCard";
 import PurchasesSummary from "./PurchasesSummary";
 import PurchasesEmpty from "./PurchasesEmpty";
@@ -11,14 +18,124 @@ import PurchaseDetailsDrawer from "./PurchaseDetailsDrawer";
 import ManageBillingDrawer from "./ManageBillingDrawer";
 import CancelSubscriptionModal from "./CancelSubscriptionModal";
 import {
-  INITIAL_SUBSCRIPTION,
-  OTHER_PURCHASES,
-  mentorshipPurchase,
+  mentorshipPurchaseFromSub,
   type Category,
   type CtaAction,
   type Purchase,
+  type PurchaseStatus,
   type Subscription,
 } from "./purchases-data";
+
+function formatMoney(amount: number, currency: "NGN" | "USD") {
+  return new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+  }).format(amount);
+}
+
+function formatWhen(iso: string) {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Africa/Lagos",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function formatDay(iso: string) {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Africa/Lagos",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function courseIcon(productId: string): PIconName {
+  if (productId === "advanced-strategy") return "playlist";
+  if (productId === "private") return "chat";
+  if (productId === "group" || productId === "premium") return "people";
+  return "book";
+}
+
+function mapApiPurchase(row: AcademyPurchase): Purchase {
+  const status = (row.status as PurchaseStatus) || "Active";
+  const isMentorship = row.category === "Mentorship";
+  const accessLabel = row.accessEndsAt
+    ? `Access ends ${formatWhen(row.accessEndsAt)}`
+    : isMentorship
+      ? row.plan || "Mentorship"
+      : "Lifetime access";
+  return {
+    id: row.reference,
+    title: row.title,
+    badge: row.badge || (isMentorship ? "Mentorship" : "Course"),
+    category: isMentorship ? "Mentorship" : "Courses",
+    icon: courseIcon(row.productId),
+    meta: `${row.plan || (isMentorship ? "Mentorship" : "Course")} · Purchased ${formatWhen(row.purchasedAt)} · ${row.reference}`,
+    price: formatMoney(row.amount, row.currency),
+    currency: row.currency,
+    amount: row.amount,
+    status,
+    linkLabel: row.linkLabel,
+    linkHost: row.linkHost,
+    url: row.accessUrl,
+    note:
+      row.expiringInDays != null && row.expiringInDays <= 7
+        ? `Access ends in ${row.expiringInDays} day${row.expiringInDays === 1 ? "" : "s"}. Renew to keep using the materials.`
+        : isMentorship && status === "Call booked"
+          ? "Booking link is ready. Consultation fee is non-refundable and separate from any mentorship fee."
+          : "Link ready for this purchase.",
+    noteTone: row.expiringInDays != null && row.expiringInDays <= 7 ? "warn" : "ok",
+    cta:
+      row.expiringInDays != null && row.expiringInDays <= 7
+        ? { label: "Renew access", action: "renew", primary: true }
+        : undefined,
+    plan: row.plan || accessLabel,
+    paidWith: row.paidWith || `${row.currency} wallet`,
+    purchasedAt: `${formatWhen(row.purchasedAt)} WAT`,
+    accessEnds: row.accessEndsAt ? formatWhen(row.accessEndsAt) : undefined,
+    linkDeliveredAt: `${formatWhen(row.purchasedAt)} WAT`,
+    expiringInDays: row.expiringInDays,
+    renewal:
+      row.expiringInDays != null
+        ? `Renew for another term at ${formatMoney(row.amount, row.currency)}.`
+        : undefined,
+  };
+}
+
+function mapSubscription(
+  row: MentorshipSubscription,
+  history: Subscription["history"] = [],
+): Subscription {
+  return {
+    id: row.id,
+    tierId: row.tierId,
+    tierName: row.tierName,
+    state: row.status,
+    amount: row.amount,
+    currency: row.currency,
+    paymentMethod: `${row.currency} wallet`,
+    nextCharge: row.nextChargeAt ? formatDay(row.nextChargeAt) : formatDay(row.currentPeriodEnd),
+    accessUntil: formatDay(row.currentPeriodEnd),
+    retryOn: row.nextChargeAt ? formatDay(row.nextChargeAt) : formatDay(row.currentPeriodEnd),
+    failedOn: row.failedAt ? formatDay(row.failedAt) : formatDay(row.currentPeriodEnd),
+    memberSince: formatDay(row.memberSince),
+    history,
+  };
+}
 
 type Filter = "All" | Category;
 
@@ -40,13 +157,95 @@ export default function PurchasesScreen() {
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [billingOpen, setBillingOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [sub, setSub] = useState<Subscription>(INITIAL_SUBSCRIPTION);
+  const [listPurchases, setListPurchases] = useState<Purchase[]>([]);
+  const [rawPurchases, setRawPurchases] = useState<AcademyPurchase[]>([]);
+  const [subs, setSubs] = useState<Subscription[]>([]);
+  const [activeSubId, setActiveSubId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [renewing, setRenewing] = useState(false);
+  const [renewError, setRenewError] = useState("");
+  const [cancelPending, setCancelPending] = useState(false);
 
-  // Replace with data from your API. An empty array shows the "No purchases yet" state.
-  const purchases: Purchase[] = useMemo(
-    () => [OTHER_PURCHASES[0], mentorshipPurchase(sub), ...OTHER_PURCHASES.slice(1)],
-    [sub],
-  );
+  const reload = useCallback(async () => {
+    const [purchaseRows, subRows] = await Promise.all([
+      fetchMyPurchases().catch(() => [] as AcademyPurchase[]),
+      fetchMySubscriptions().catch(() => [] as MentorshipSubscription[]),
+    ]);
+
+    const liveTierIds = new Set(subRows.map((s) => s.tierId));
+
+    // Courses + private consult + historical mentorship renewals.
+    // Live monthly mentorship is rendered from subscription state.
+    const visible = purchaseRows
+      .filter((row) => {
+        if (row.category !== "Mentorship") return true;
+        if (row.productId === "private") return true;
+        if (!liveTierIds.has(row.productId)) return true;
+        return row.status !== "Active" && row.status !== "Payment failed";
+      })
+      .map(mapApiPurchase);
+
+    const mappedSubs = subRows.map((s) => {
+      const related = purchaseRows.filter(
+        (r) => r.category === "Mentorship" && r.productId === s.tierId,
+      );
+      const history = related.slice(0, 6).map((r) => ({
+        date: formatDay(r.purchasedAt),
+        status: (r.status === "Payment failed" ? "Failed" : "Paid") as "Paid" | "Failed",
+      }));
+      return mapSubscription(s, history);
+    });
+
+    setRawPurchases(purchaseRows);
+    setListPurchases(visible);
+    setSubs(mappedSubs);
+    setActiveSubId((cur) => {
+      if (cur && mappedSubs.some((s) => s.id === cur)) return cur;
+      return mappedSubs[0]?.id ?? null;
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    reload()
+      .catch(() => {
+        if (!cancelled) {
+          setListPurchases([]);
+          setSubs([]);
+          setRawPurchases([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
+
+  const purchases: Purchase[] = useMemo(() => {
+    const cards = subs.map((sub) => {
+      const latest = rawPurchases.find(
+        (r) =>
+          r.category === "Mentorship" &&
+          r.productId === sub.tierId &&
+          (r.status === "Active" || r.status === "Payment failed" || r.status === "Cancelled"),
+      );
+      return mentorshipPurchaseFromSub(
+        sub,
+        latest
+          ? {
+              url: latest.accessUrl,
+              linkLabel: latest.linkLabel,
+              linkHost: latest.linkHost,
+              paidWith: latest.paidWith || undefined,
+              purchasedAt: `${formatWhen(latest.purchasedAt)} WAT`,
+            }
+          : undefined,
+      );
+    });
+    return [...listPurchases, ...cards];
+  }, [listPurchases, subs, rawPurchases]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -58,30 +257,55 @@ export default function PurchasesScreen() {
   }, [purchases, filter, query]);
 
   const details = purchases.find((p) => p.id === detailsId) ?? null;
+  const billingSub =
+    subs.find((s) => s.id === activeSubId) ||
+    subs.find((s) => s.state === "failed") ||
+    subs[0] ||
+    null;
+  const failedSub = subs.find((s) => s.state === "failed");
 
   function copyLink(p: Purchase) {
     navigator.clipboard?.writeText(p.url).catch(() => undefined);
     flashCopied(p.id);
   }
 
-  function handleCta(action: CtaAction) {
-    if (action === "billing") setBillingOpen(true);
-    else router.push("/academy");
+  function handleCta(action: CtaAction, purchaseId: string) {
+    if (action === "billing") {
+      const match =
+        subs.find((s) => s.id === purchaseId) ||
+        subs.find((s) => purchases.find((p) => p.id === purchaseId)?.title === s.tierName);
+      if (match) setActiveSubId(match.id);
+      setBillingOpen(true);
+    } else router.push("/academy");
   }
 
-  function updateCard(card: Subscription["card"]) {
-    setSub((s) =>
-      s.state === "failed"
-        ? {
-            ...s,
-            card,
-            state: "active",
-            nextCharge: "01 Jan 2027",
-            accessUntil: "31 Dec 2026",
-            history: s.history.map((h, i) => (i === 0 ? { ...h, status: "Paid" } : h)),
-          }
-        : { ...s, card },
-    );
+  async function handleRenew() {
+    if (!billingSub) return;
+    setRenewing(true);
+    setRenewError("");
+    try {
+      await renewMentorship(billingSub.tierId);
+      await reload();
+      setBillingOpen(false);
+    } catch (err) {
+      setRenewError(err instanceof Error ? err.message : "Could not renew");
+    } finally {
+      setRenewing(false);
+    }
+  }
+
+  async function handleCancel() {
+    if (!billingSub) return;
+    setCancelPending(true);
+    try {
+      await cancelMentorship(billingSub.tierId);
+      await reload();
+      setCancelOpen(false);
+    } catch {
+      // keep modal open
+    } finally {
+      setCancelPending(false);
+    }
   }
 
   const tabs: { label: Filter; count: number }[] = [
@@ -111,31 +335,37 @@ export default function PurchasesScreen() {
         )}
       </div>
 
-      {purchases.length === 0 ? (
+      {!loaded ? (
+        <div className="h-40 animate-pulse rounded-xl bg-[#F8F9FB]" />
+      ) : purchases.length === 0 ? (
         <PurchasesEmpty />
       ) : (
         <>
-          {sub.state === "failed" && (
+          {failedSub && (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#FCD5D5] bg-[#FEF1F1] p-4">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#DC2626]">
                   <PIcon name="card" size={16} />
                 </span>
                 <div>
-                  <p className="text-[13px] font-semibold text-[#DC2626]">We couldn&apos;t renew your Group Mentorship</p>
+                  <p className="text-[13px] font-semibold text-[#DC2626]">
+                    We couldn&apos;t renew your {failedSub.tierName}
+                  </p>
                   <p className="mt-0.5 text-[12px] text-[#7A2E2E]">
-                    Your card ending {sub.card.last4} was declined on {sub.failedOn}. We&apos;ll try again on{" "}
-                    {sub.retryOn.slice(0, 6)}. Update your payment method to keep your community access after{" "}
-                    {sub.accessUntil}.
+                    Your period ended on {failedSub.failedOn}. Fund your {failedSub.currency} wallet and renew
+                    to keep community access after {failedSub.accessUntil}.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setBillingOpen(true)}
+                onClick={() => {
+                  setActiveSubId(failedSub.id);
+                  setBillingOpen(true);
+                }}
                 className="shrink-0 rounded-lg bg-[#23406A] px-4 py-2.5 text-[12px] font-medium text-white hover:bg-[#1B3354]"
               >
-                Update payment method
+                Renew from wallet
               </button>
             </div>
           )}
@@ -170,8 +400,8 @@ export default function PurchasesScreen() {
             </label>
           </div>
 
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="space-y-4">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]">
+            <div className="min-w-0 space-y-4">
               {filtered.map((p) => (
                 <PurchaseCard
                   key={p.id}
@@ -181,7 +411,7 @@ export default function PurchasesScreen() {
                   onCopy={() => copyLink(p)}
                   onResend={() => flashResent(p.id)}
                   onDetails={() => setDetailsId(p.id)}
-                  onCta={handleCta}
+                  onCta={(action) => handleCta(action, p.id)}
                 />
               ))}
 
@@ -192,7 +422,7 @@ export default function PurchasesScreen() {
               )}
             </div>
 
-            <PurchasesSummary purchases={purchases} sub={sub} />
+            <PurchasesSummary purchases={purchases} sub={billingSub} />
           </div>
         </>
       )}
@@ -205,24 +435,24 @@ export default function PurchasesScreen() {
         />
       )}
 
-      {billingOpen && (
+      {billingOpen && billingSub && (
         <ManageBillingDrawer
-          sub={sub}
+          sub={billingSub}
+          renewing={renewing}
+          renewError={renewError}
           onClose={() => setBillingOpen(false)}
-          onUpdateCard={updateCard}
+          onRenew={handleRenew}
           onRequestCancel={() => setCancelOpen(true)}
-          onResume={() => setSub((s) => ({ ...s, state: "active" }))}
           escapeEnabled={!cancelOpen}
         />
       )}
 
-      {cancelOpen && (
+      {cancelOpen && billingSub && (
         <CancelSubscriptionModal
-          sub={sub}
+          sub={billingSub}
           onKeep={() => setCancelOpen(false)}
           onConfirm={() => {
-            setSub((s) => ({ ...s, state: "cancelled" }));
-            setCancelOpen(false);
+            if (!cancelPending) void handleCancel();
           }}
         />
       )}

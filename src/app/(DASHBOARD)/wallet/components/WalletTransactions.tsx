@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { WalletEmptyIcon } from "../../../../../public/svgs/svg";
 import { Icon } from "./icons";
 import { useWallet } from "./WalletContext";
 import { formatMoney } from "./wallet-utils";
@@ -45,8 +46,8 @@ export default function WalletTransactions() {
   if (isEmpty || transactions.length === 0) {
     return (
       <section className="rounded-2xl border border-[#E7EAF0] bg-white px-6 py-14 text-center">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F4F7] text-[#667085]">
-          <Icon name="receipt" size={24} />
+        <span className="mx-auto inline-flex h-14 w-14 items-center justify-center" aria-hidden>
+          <WalletEmptyIcon />
         </span>
         <p className="mx-auto mt-5 max-w-lg text-[14px] leading-relaxed text-[#667085]">
           No transactions yet. Fund your wallet by card, bank transfer, USSD, PayPal or your dedicated Moniepoint

@@ -4,7 +4,13 @@ import { formatAmount, type Purchase, type Subscription } from "./purchases-data
 
 const ACTIVE = new Set<Purchase["status"]>(["Active", "Payment failed", "Delivering link"]);
 
-export default function PurchasesSummary({ purchases, sub }: { purchases: Purchase[]; sub: Subscription }) {
+export default function PurchasesSummary({
+  purchases,
+  sub,
+}: {
+  purchases: Purchase[];
+  sub: Subscription | null;
+}) {
   const stats = [
     { label: "Active", value: purchases.filter((p) => ACTIVE.has(p.status)).length },
     { label: "Expiring soon", value: purchases.filter((p) => p.expiringInDays !== undefined).length },
@@ -15,11 +21,12 @@ export default function PurchasesSummary({ purchases, sub }: { purchases: Purcha
       purchases.filter((p) => p.currency === currency).reduce((total, p) => total + p.amount, 0),
       currency,
     );
-  const nextBilling =
-    sub.state === "active"
-      ? `$${sub.amount.toFixed(2)} · ${sub.nextCharge}`
+  const nextBilling = !sub
+    ? "None"
+    : sub.state === "active"
+      ? `${sub.currency === "USD" ? "$" : "₦"}${sub.amount.toFixed(2)} · ${sub.nextCharge}`
       : sub.state === "failed"
-        ? `Retry · ${sub.retryOn}`
+        ? `Renew · ${sub.retryOn}`
         : "None";
 
   return (

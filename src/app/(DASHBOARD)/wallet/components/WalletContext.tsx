@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { fetchTwoFaStatus } from "@/src/lib/auth-api";
+import { fetchWalletLedger, fetchWallets, type ApiWallet } from "@/src/lib/wallet-api";
 import { formatDisplayDate, type Currency } from "./wallet-utils";
 
 export type TxStatus = "Success" | "Pending" | "Failed" | "Cancelled";
@@ -45,6 +47,8 @@ type WalletContextValue = {
   startWithdrawal: (p: { currency: Currency; amount: number; reference: string }) => void;
   cancelWithdrawal: (p: { currency: Currency; amount: number; reference: string }) => void;
   withdrawHoldRemainingMs: () => number;
+  refreshWallets: () => Promise<void>;
+  applyApiWallets: (rows: ApiWallet[]) => void;
 };
 
 const FUNDED_WALLETS: Record<Currency, Balances> = {
@@ -112,6 +116,61 @@ export function WalletProvider({
     setLastDepositAt(new Date(Date.now() - 48 * 60 * 60 * 1000));
   }, [edge]);
 
+  const applyApiWallets = useCallback((rows: ApiWallet[]) => {
+    setWallets((prev) => {
+      const next = { ...prev };
+      for (const row of rows) {
+        if (row.currency !== "NGN" && row.currency !== "USD") continue;
+        next[row.currency] = {
+          available: row.available,
+          locked: row.locked,
+          pending: row.pending,
+        };
+      }
+      return next;
+    });
+  }, []);
+
+  const refreshWallets = useCallback(async () => {
+    if (edge === "empty" || edge === "error" || edge === "hold") return;
+    try {
+      const [walletRows, ledger] = await Promise.all([fetchWallets(), fetchWalletLedger(40)]);
+      applyApiWallets(walletRows);
+      setTransactions(
+        ledger.map((entry) => ({
+          id: entry.id,
+          description: entry.description || (entry.type === "credit" ? "Wallet topup" : entry.type),
+          type: entry.type === "credit" ? "topup" : "withdrawal",
+          amount: entry.amount,
+          currency: entry.currency,
+          reference: entry.reference,
+          date: formatDisplayDate(new Date(entry.createdAt)),
+          status: "Success" as TxStatus,
+        })),
+      );
+      setLoadState("ready");
+      setOffline(false);
+    } catch {
+      // Keep local/demo state if the API is offline.
+    }
+  }, [applyApiWallets, edge]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTwoFaStatus()
+      .then((status) => {
+        if (!cancelled) setTwoFactorEnabled(status.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    void refreshWallets();
+  }, [refreshWallets]);
+
   const isEmpty = useMemo(
     () =>
       transactions.length === 0 &&
@@ -128,7 +187,8 @@ export function WalletProvider({
   const retryLoad = useCallback(() => {
     setLoadState("ready");
     setOffline(false);
-  }, []);
+    void refreshWallets();
+  }, [refreshWallets]);
 
   const withdrawHoldRemainingMs = useCallback(() => {
     if (!lastDepositAt) return 0;
@@ -231,6 +291,8 @@ export function WalletProvider({
         startWithdrawal,
         cancelWithdrawal,
         withdrawHoldRemainingMs,
+        refreshWallets,
+        applyApiWallets,
       }}
     >
       {children}

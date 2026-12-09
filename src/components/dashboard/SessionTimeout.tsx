@@ -61,19 +61,19 @@ export default function SessionTimeout() {
   useEffect(() => {
     if (!open) return;
     countdown.current = window.setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          if (countdown.current) window.clearInterval(countdown.current);
-          logout();
-          return 0;
-        }
-        return s - 1;
-      });
+      setSeconds((s) => (s <= 1 ? 0 : s - 1));
     }, 1000);
     return () => {
       if (countdown.current) window.clearInterval(countdown.current);
     };
-  }, [open, logout]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || seconds > 0) return;
+    if (countdown.current) window.clearInterval(countdown.current);
+    countdown.current = null;
+    logout();
+  }, [open, seconds, logout]);
 
   if (!open) return null;
 

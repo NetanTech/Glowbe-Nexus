@@ -33,10 +33,10 @@ export default function PurchaseCard({
   const delivering = item.status === "Delivering link";
 
   return (
-    <article className="rounded-xl border border-[#ECEEF2] bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <button type="button" onClick={onDetails} className="flex min-w-0 items-start gap-3 text-left">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#475467]">
+    <article className="rounded-xl border border-[#ECEEF2] bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <button type="button" onClick={onDetails} className="flex min-w-0 flex-1 items-start gap-3.5 text-left">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#475467]">
             <PIcon name={item.icon} size={18} />
           </span>
           <span className="min-w-0">
@@ -97,8 +97,8 @@ export default function PurchaseCard({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-        <p className={`flex max-w-[420px] items-start gap-1.5 ${NOTE_TONE[item.noteTone]}`}>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-[11px]">
+        <p className={`flex max-w-[min(100%,460px)] items-start gap-1.5 ${NOTE_TONE[item.noteTone]}`}>
           <PIcon
             name={item.noteTone === "warn" ? "clock" : "checkCircle"}
             size={14}
