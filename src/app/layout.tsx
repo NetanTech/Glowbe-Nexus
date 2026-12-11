@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import ChatWidget from "@/src/components/ChatWidget";
 import "./globals.css";
@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   title: "Glowbe Nexus | Build your financial future with intention",
   description:
     "Explore investment portfolios, track your financial growth, and build your understanding of the markets with tools designed to support more informed decisions.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

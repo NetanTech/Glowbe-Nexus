@@ -10,11 +10,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-brand pt-3">
+    <div className="flex h-screen overflow-x-hidden bg-brand pt-3">
       <Suspense
         fallback={
           <aside
-            className={`fixed top-0 left-0 z-50 h-full w-[228px] shrink-0 bg-brand lg:static ${
+            className={`fixed top-0 left-0 z-50 h-full w-[min(228px,85vw)] bg-brand lg:static lg:w-[228px] lg:shrink-0 ${
               isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
             }`}
             aria-hidden
@@ -33,10 +33,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         />
       )}
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[24px] bg-white">
+      <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-tl-[24px] bg-white">
         <DashboardHeader onMenuClick={() => setIsSidebarOpen(true)} />
-        <main className="no-scrollbar flex-1 overflow-y-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-          {children}
+        <main className="no-scrollbar min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+          <div className="dashboard-page w-full min-w-0 max-w-full">{children}</div>
         </main>
       </div>
       <Suspense fallback={null}>
