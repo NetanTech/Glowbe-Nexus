@@ -8,18 +8,18 @@ import AddPayoutModal, { type PayoutAccount } from "./AddPayoutModal";
 import RemovePayoutModal from "./RemovePayoutModal";
 
 const INITIAL_ACCOUNTS: PayoutAccount[] = [
-  { id: "a1", currency: "NGN", kind: "bank", label: "GTBank · •••• 2290", detail: "Isaac Adeyemi · Savings · added 12 Mar 2026", isDefault: true },
-  { id: "a2", currency: "NGN", kind: "bank", label: "Access Bank · •••• 0815", detail: "Isaac Adeyemi · Current · added 02 Jun 2026" },
+  { id: "a1", currency: "NGN", kind: "bank", label: "GTBank · •••• 2290", detail: "John Doe · Savings · added 12 Mar 2026", isDefault: true },
+  { id: "a2", currency: "NGN", kind: "bank", label: "Access Bank · •••• 0815", detail: "John Doe · Current · added 02 Jun 2026" },
   {
     id: "a3",
     currency: "USD",
     kind: "bank",
     label: "Chase Bank · Checking •••• 6620",
-    detail: "Isaac Adeyemi · ACH · added 20 Nov 2026",
+    detail: "John Doe · ACH · added 20 Nov 2026",
     isDefault: true,
     pendingWithdrawal: { amount: "$1,500.00", reference: "WDR-55K90T2A", status: "Under review" },
   },
-  { id: "a4", currency: "USD", kind: "paypal", label: "PayPal · i•••••i@gmail.com", detail: "Isaac Adeyemi · added 04 Aug 2026" },
+  { id: "a4", currency: "USD", kind: "paypal", label: "PayPal · j•••••e@gmail.com", detail: "John Doe · added 04 Aug 2026" },
 ];
 
 const GROUPS: { currency: Currency; title: string; description: string; flagLabel: string; addLabel: string }[] = [
@@ -164,7 +164,7 @@ export default function PayoutTab() {
         <Section title="Security" description="How we protect your payout details.">
           <ul className="space-y-2.5 rounded-xl bg-[#F8F9FB] p-4 text-[12px] text-[#475467]">
             {[
-              "Account names must match your verified identity (Isaac Adeyemi).",
+              "Account names must match your verified identity (John Doe).",
               "Adding, editing or removing a payout account needs a two-factor code.",
               "Bank details are encrypted, and we'll email you whenever they change.",
             ].map((line) => (

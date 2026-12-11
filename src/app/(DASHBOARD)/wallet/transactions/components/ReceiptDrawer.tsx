@@ -112,8 +112,8 @@ export default function ReceiptDrawer({
             <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#F2F4F7] pt-5 text-[12px]">
               <div>
                 <p className="text-[11px] text-[#8B93A1]">Billed to</p>
-                <p className="mt-1 font-semibold text-[#1B2430]">Isaac Adeyemi</p>
-                <p className="mt-0.5 text-[11px] text-[#8B93A1]">isaac.adeyemi@gmail.com</p>
+                <p className="mt-1 font-semibold text-[#1B2430]">John Doe</p>
+                <p className="mt-0.5 text-[11px] text-[#8B93A1]">john.doe@gmail.com</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#8B93A1]">Payment</p>

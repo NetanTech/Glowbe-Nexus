@@ -1,59 +1,112 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, Notice, btnPrimary, btnSecondary } from "./ui";
+import { AuthApiError, regenerateBackupCodes } from "@/src/lib/auth-api";
+import { Dialog, FieldError, Notice, OtpInput, btnPrimary, btnSecondary } from "./ui";
 
-function makeCodes() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from({ length: 10 }, () =>
-    Array.from({ length: 8 }, (_, i) => (i === 4 ? "-" : "") + alphabet[Math.floor(Math.random() * alphabet.length)]).join(""),
-  );
-}
+type Props = {
+  onClose: () => void;
+  remaining: number;
+  /** Fresh codes from setup or regenerate (plaintext shown once). */
+  freshCodes?: string[] | null;
+  onRegenerated?: (codes: string[], remaining: number) => void;
+};
 
-const INITIAL = ["K7QF-2MXA", "P3ZD-8WNE", "H9TL-4VCR", "M2YB-6KJS", "R5GU-1PHQ", "W8NC-3DTF", "B4XE-7LMZ", "J6SR-9QAV", "T1KD-5HYW", "F3VP-2NGB"];
-const USED = new Set([0, 3]);
-
-export default function BackupCodesModal({ onClose }: { onClose: () => void }) {
-  const [codes, setCodes] = useState(INITIAL);
-  const [used, setUsed] = useState(USED);
+export default function BackupCodesModal({ onClose, remaining, freshCodes, onRegenerated }: Props) {
+  const [codes, setCodes] = useState<string[] | null>(freshCodes?.length ? freshCodes : null);
   const [copied, setCopied] = useState(false);
+  const [step, setStep] = useState<"list" | "confirm">("list");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
 
   function copyAll() {
-    navigator.clipboard?.writeText(codes.filter((_, i) => !used.has(i)).join("\n")).catch(() => undefined);
+    if (!codes?.length) return;
+    navigator.clipboard?.writeText(codes.join("\n")).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function regenerate() {
+    if (code.length < 6 || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const result = await regenerateBackupCodes(code);
+      const next = result.data?.backupCodes ?? [];
+      setCodes(next);
+      setStep("list");
+      setCode("");
+      onRegenerated?.(next, result.data?.backupCodesRemaining ?? next.length);
+    } catch (err) {
+      setError(err instanceof AuthApiError ? err.message : "Could not generate new codes");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (step === "confirm") {
+    return (
+      <Dialog
+        title="Generate new backup codes"
+        subtitle="Enter a code from your authenticator app. This cancels all previous backup codes."
+        icon="key"
+        onClose={onClose}
+      >
+        <OtpInput
+          value={code}
+          onChange={(v) => {
+            setCode(v);
+            setError("");
+          }}
+          invalid={!!error}
+        />
+        {error ? <FieldError>{error}</FieldError> : null}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setStep("list")} className={btnSecondary}>
+            Back
+          </button>
+          <button type="button" disabled={code.length < 6 || pending} onClick={regenerate} className={btnPrimary}>
+            {pending ? "Generating…" : "Generate"}
+          </button>
+        </div>
+      </Dialog>
+    );
   }
 
   return (
     <Dialog
       title="Backup codes"
-      subtitle={`${codes.length - used.size} of ${codes.length} single-use codes remaining. Keep them somewhere safe.`}
+      subtitle={
+        codes
+          ? "Copy these now. We only show them once. Each code works one time."
+          : `${remaining} single-use codes remaining. We can't show old codes again; generate new ones if you lost them.`
+      }
       icon="key"
       onClose={onClose}
     >
-      <ul className="grid grid-cols-2 gap-2 rounded-xl bg-[#F8F9FB] p-4 font-mono text-[13px]">
-        {codes.map((code, i) => (
-          <li key={code} className={used.has(i) ? "text-[#98A2B3] line-through" : "text-[#1B2430]"}>
-            {code}
-          </li>
-        ))}
-      </ul>
+      {codes ? (
+        <ul className="grid grid-cols-2 gap-2 rounded-xl bg-[#F8F9FB] p-4 font-mono text-[13px] text-[#1B2430]">
+          {codes.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      ) : (
+        <Notice>
+          For security, backup codes are hashed after you leave this screen. Generate a new set if you need to see them again.
+        </Notice>
+      )}
+
       <div className="mt-4">
         <Notice>Each code works once. Generating new codes cancels all the old ones.</Notice>
       </div>
+
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            setCodes(makeCodes());
-            setUsed(new Set());
-          }}
-          className={btnSecondary}
-        >
+        <button type="button" onClick={() => setStep("confirm")} className={btnSecondary}>
           Generate new codes
         </button>
-        <button type="button" onClick={copyAll} className={btnPrimary}>
-          {copied ? "Copied" : "Copy codes"}
+        <button type="button" onClick={codes ? copyAll : onClose} className={btnPrimary} disabled={codes ? false : false}>
+          {codes ? (copied ? "Copied" : "Copy codes") : "Done"}
         </button>
       </div>
     </Dialog>

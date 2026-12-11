@@ -1,36 +1,94 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { fetchAcademyCourses, type AcademyCourse } from "@/src/lib/academy-api";
+import CourseCheckoutModal from "./CourseCheckoutModal";
 
-const courses = [
+function formatMoney(amount: number, currency: "NGN" | "USD") {
+  return new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+const FALLBACK: AcademyCourse[] = [
   {
+    id: "foundation",
     title: "Foundation",
     level: "Beginner",
     description:
       "Build a solid starting point in financial markets, from forex fundamentals and trading terminology to chart analysis, risk management, and trading psychology.",
-    image: "/assets/course-foundation.webp",
-    href: "#foundation",
+    badge: "Course 01",
+    imageUrl: "/assets/course-foundation.webp",
+    price: 79,
+    currency: "USD",
+    accessType: "days",
+    accessDays: 180,
+    linkLabel: "Google Drive folder",
+    linkHost: "Google Drive",
+    plan: "180-day access",
+    href: "/academy#foundation",
   },
   {
+    id: "market-mastery",
     title: "Market Mastery",
     level: "Intermediate",
     description:
       "Build on your existing knowledge with deeper market-structure concepts, multi-timeframe analysis, trade setups, backtesting, and risk management.",
-    image: "/assets/course-mastery.webp",
+    badge: "Course 02",
+    imageUrl: "/assets/course-mastery.webp",
+    price: 149,
+    currency: "USD",
+    accessType: "days",
+    accessDays: 180,
+    linkLabel: "Google Drive folder",
+    linkHost: "Google Drive",
+    plan: "180-day access",
     href: "/market-mastery",
   },
   {
+    id: "advanced-strategy",
     title: "Advanced Strategy",
     level: "Expert",
     description:
       "Explore advanced market analysis, strategy development, trade management, portfolio-level risk, drawdown management, and performance analytics.",
-    image: "/assets/course-advanced.webp",
-    href: "#advanced-strategy",
+    badge: "Course 03",
+    imageUrl: "/assets/course-advanced.webp",
+    price: 300000,
+    currency: "NGN",
+    accessType: "lifetime",
+    accessDays: null,
+    linkLabel: "YouTube playlist",
+    linkHost: "YouTube",
+    plan: "Lifetime access",
+    href: "/academy#advanced-strategy",
   },
 ];
 
 export default function OurCourses() {
+  const [courses, setCourses] = useState<AcademyCourse[]>(FALLBACK);
+  const [checkout, setCheckout] = useState<AcademyCourse | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAcademyCourses()
+      .then((rows) => {
+        if (!cancelled && rows.length) setCourses(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
-    <section id="courses" className="relative z-10 rounded-b-[32px] bg-white px-4 py-14 sm:rounded-b-[40px] sm:px-6 sm:py-16 md:rounded-b-[48px] md:px-8 md:py-20 lg:rounded-b-[56px] lg:px-10 lg:py-24">
+    <section
+      id="courses"
+      className="relative z-10 rounded-b-[32px] bg-white px-4 py-14 sm:rounded-b-[40px] sm:px-6 sm:py-16 md:rounded-b-[48px] md:px-8 md:py-20 lg:rounded-b-[56px] lg:px-10 lg:py-24"
+    >
       <div className="mx-auto w-full max-w-[1200px]">
         <div className="mx-auto max-w-[640px] text-center">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted sm:text-[12px]">
@@ -41,20 +99,21 @@ export default function OurCourses() {
             Find your next step in financial market education.
           </h2>
           <p className="mx-auto mt-4 max-w-[540px] text-[14px] leading-relaxed text-muted sm:text-[15px]">
-            Whether you&apos;re starting from the basics or refining your approach, explore a course that
-            aligns with your current knowledge and learning goals.
+            Whether you&apos;re starting from the basics or refining your approach, explore a course that aligns with
+            your current knowledge and learning goals.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-6 p-4">
+        <div className="mt-10 grid gap-5 p-4 sm:mt-12 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-6">
           {courses.map((course) => (
             <article
-              key={course.title}
-              className="flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white sm:rounded-[20px] p-4"
+              id={course.id}
+              key={course.id}
+              className="flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white p-4 sm:rounded-[20px]"
             >
               <div className="relative aspect-[16/10]">
                 <Image
-                  src={course.image}
+                  src={course.imageUrl || "/assets/course-foundation.webp"}
                   alt={course.title}
                   fill
                   quality={70}
@@ -70,24 +129,36 @@ export default function OurCourses() {
                 <h3 className="mt-3 text-[18px] font-semibold tracking-tight text-foreground sm:text-[20px]">
                   {course.title}
                 </h3>
-                <p className="mt-2 flex-1 text-[13px] leading-relaxed text-muted sm:text-[14px] mb-2">
+                <p className="mb-2 mt-2 flex-1 text-[13px] leading-relaxed text-muted sm:text-[14px]">
                   {course.description}
                 </p>
-                <p className="border-t border-line my-4 leading-relaxed text-muted ">
-                  
+                <p className="my-4 border-t border-line pt-4 text-[14px] font-semibold text-foreground">
+                  {formatMoney(course.price, course.currency)}
+                  <span className="ml-2 text-[12px] font-medium text-muted">{course.plan}</span>
                 </p>
-                <Link
-                  href={course.href}
-                  className="btn-primary mt-4 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold"
-                >
-                  Explore course
-                  <span aria-hidden="true">→</span>
-                </Link>
+                <div className="mt-auto grid gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCheckout(course)}
+                    className="btn-primary inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold"
+                  >
+                    Buy with wallet
+                  </button>
+                  <Link
+                    href={course.href}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-line px-4 py-3 text-sm font-semibold text-foreground"
+                  >
+                    Explore course
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
               </div>
             </article>
           ))}
         </div>
       </div>
+
+      {checkout ? <CourseCheckoutModal course={checkout} onClose={() => setCheckout(null)} /> : null}
     </section>
   );
 }

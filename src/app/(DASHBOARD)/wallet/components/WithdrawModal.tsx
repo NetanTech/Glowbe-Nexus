@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AuthApiError, verifyTwoFaCode } from "@/src/lib/auth-api";
 import Modal, {
   AmountField,
   DetailsBox,
@@ -17,7 +19,6 @@ import { useWallet } from "./WalletContext";
 import {
   Flag,
   SYMBOL,
-  downloadFile,
   formatMoney,
   makeReference,
   other,
@@ -30,14 +31,10 @@ type Step =
   | "hold"
   | "form"
   | "kyc"
-  | "twofaChoose"
-  | "twofaApp"
-  | "twofaBackup"
+  | "twofaRequired"
   | "otp"
   | "done"
   | "cancelConfirm";
-
-type TwoFaMethod = "app" | "sms";
 
 const MIN: Record<Currency, number> = { NGN: 5000, USD: 20 };
 
@@ -45,28 +42,15 @@ type Payout = { id: string; title: string; sub: string; eta: string; short: stri
 
 const PAYOUTS: Record<Currency, Payout[]> = {
   USD: [
-    { id: "chase", title: "Chase Bank · Checking •••• 6620", sub: "Isaac Adeyemi · 1–2 business days after approval", eta: "1–2 business days after approval", short: "Chase Bank •••• 6620", icon: "bank" },
-    { id: "paypal", title: "PayPal · i•••••i@gmail.com", sub: "Usually within 24 hours after approval", eta: "Usually within 24 hours after approval", short: "PayPal", icon: "card" },
+    { id: "chase", title: "Chase Bank · Checking •••• 6620", sub: "John Doe · 1–2 business days after approval", eta: "1–2 business days after approval", short: "Chase Bank •••• 6620", icon: "bank" },
+    { id: "paypal", title: "PayPal · j•••••e@gmail.com", sub: "Usually within 24 hours after approval", eta: "Usually within 24 hours after approval", short: "PayPal", icon: "card" },
   ],
   NGN: [
-    { id: "gtb", title: "GTBank · Savings •••• 4410", sub: "Isaac Adeyemi · Within 24 hours after approval", eta: "Within 24 hours after approval", short: "GTBank •••• 4410", icon: "bank" },
+    { id: "gtb", title: "GTBank · Savings •••• 4410", sub: "John Doe · Within 24 hours after approval", eta: "Within 24 hours after approval", short: "GTBank •••• 4410", icon: "bank" },
   ],
 };
 
 const COUNTRIES = ["Nigeria", "Ghana", "Kenya", "South Africa", "United Kingdom", "United States"];
-const BACKUP_CODES = [
-  "4K7P-29QX",
-  "M3N8-1WLA",
-  "9Z2C-H5KD",
-  "Q8R4-T0VB",
-  "6F1Y-P7JS",
-  "B5D2-X9UM",
-  "H0K3-L8NE",
-  "W7A1-C4RG",
-  "2S9M-V6PT",
-  "E4J8-Y1QF",
-];
-const MANUAL_KEY = "JBSW Y3DP EHPK 3PXP";
 
 function OtpInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
@@ -127,7 +111,6 @@ export default function WithdrawModal() {
     kycVerified,
     completeKyc,
     twoFactorEnabled,
-    enableTwoFactor,
     lastDepositAt,
     closeModal,
     startWithdrawal,
@@ -141,8 +124,8 @@ export default function WithdrawModal() {
   const [payoutId, setPayoutId] = useState(PAYOUTS[initial][0].id);
   const [country, setCountry] = useState("Nigeria");
   const [code, setCode] = useState<string[]>(Array(6).fill(""));
-  const [verifyCode, setVerifyCode] = useState<string[]>(Array(6).fill(""));
-  const [twoFaMethod, setTwoFaMethod] = useState<TwoFaMethod>("app");
+  const [otpError, setOtpError] = useState("");
+  const [otpPending, setOtpPending] = useState(false);
   const [reference, setReference] = useState("");
   const [requestedAt, setRequestedAt] = useState(() => new Date(0));
   const [holdMs, setHoldMs] = useState(0);
@@ -169,7 +152,6 @@ export default function WithdrawModal() {
   const tooHigh = amount > available;
   const valid = amount >= MIN[ccy] && !tooHigh;
   const codeComplete = code.every(Boolean);
-  const verifyComplete = verifyCode.every(Boolean);
   const fee = 0;
 
   const availableFrom = useMemo(() => {
@@ -189,7 +171,7 @@ export default function WithdrawModal() {
       return;
     }
     if (!twoFactorEnabled) {
-      setStep("twofaChoose");
+      setStep("twofaRequired");
       return;
     }
     setStep("otp");
@@ -198,18 +180,28 @@ export default function WithdrawModal() {
   function startKyc() {
     completeKyc();
     if (!twoFactorEnabled) {
-      setStep("twofaChoose");
+      setStep("twofaRequired");
       return;
     }
     setStep("otp");
   }
 
-  function confirm() {
-    const ref = makeReference("WDR");
-    setReference(ref);
-    setRequestedAt(new Date());
-    startWithdrawal({ currency: ccy, amount, reference: ref });
-    setStep("done");
+  async function confirm() {
+    if (!codeComplete || otpPending) return;
+    setOtpPending(true);
+    setOtpError("");
+    try {
+      await verifyTwoFaCode(code.join(""));
+      const ref = makeReference("WDR");
+      setReference(ref);
+      setRequestedAt(new Date());
+      startWithdrawal({ currency: ccy, amount, reference: ref });
+      setStep("done");
+    } catch (err) {
+      setOtpError(err instanceof AuthApiError ? err.message : "That code is incorrect. Try again.");
+    } finally {
+      setOtpPending(false);
+    }
   }
 
   /* ---------- 24h hold ---------- */
@@ -350,166 +342,28 @@ export default function WithdrawModal() {
     );
   }
 
-  /* ---------- 2FA choose ---------- */
-  if (step === "twofaChoose") {
+  /* ---------- 2FA required ---------- */
+  if (step === "twofaRequired") {
     return (
       <Modal label="Turn on two-factor authentication" onClose={closeModal} width="max-w-[480px]">
         <ModalHeader
           title="Turn on two-factor authentication"
-          subtitle="Every withdrawal needs a one-time code, so only you can move money out. Setting it up takes about 2 minutes."
+          subtitle="Every withdrawal needs a one-time code from your authenticator app. Set it up in Settings, then come back to finish this withdrawal."
           onClose={closeModal}
         />
 
-        <div className="space-y-2" role="radiogroup" aria-label="2FA method">
-          <RadioCard
-            selected={twoFaMethod === "app"}
-            onSelect={() => setTwoFaMethod("app")}
-            icon="shield"
-            title="Authenticator app (Recommended)"
-            sub="Google Authenticator or similar. Works offline."
-          />
-          <RadioCard
-            selected={twoFaMethod === "sms"}
-            onSelect={() => setTwoFaMethod("sms")}
-            icon="chat"
-            title="SMS code"
-            sub="A 6-digit code to +234 803 *** 4471"
-          />
-        </div>
-
-        <p className="mt-4 text-[11px] text-[#8B93A1]">
-          Your withdrawal of {formatMoney(amount, ccy)} is saved and will continue after setup.
-        </p>
+        <Notice icon="shield">
+          Use Google Authenticator or Authy. Setup takes about 2 minutes and works offline.
+        </Notice>
 
         <div className="mt-5 flex gap-3">
           <button type="button" onClick={closeModal} className={btnSecondary}>
             Not now
           </button>
-          <button
-            type="button"
-            onClick={() => setStep(twoFaMethod === "app" ? "twofaApp" : "otp")}
-            className={btnPrimary}
-          >
-            Set up 2FA
-          </button>
+          <Link href="/settings?tab=security" onClick={closeModal} className={`${btnPrimary} inline-flex items-center justify-center`}>
+            Open Settings
+          </Link>
         </div>
-      </Modal>
-    );
-  }
-
-  /* ---------- authenticator app ---------- */
-  if (step === "twofaApp") {
-    return (
-      <Modal label="Set up your authenticator app" onClose={closeModal} width="max-w-[480px]">
-        <ModalHeader
-          title="Set up your authenticator app"
-          subtitle="Step 1 of 2 · Scan the QR code, then enter the 6-digit code from your app."
-          onClose={closeModal}
-        />
-
-        <div className="flex flex-col items-center">
-          <div className="rounded-xl border border-[#E7EAF0] bg-white p-3">
-            {/* Demo QR placeholder */}
-            <svg width="160" height="160" viewBox="0 0 160 160" aria-hidden>
-              <rect width="160" height="160" fill="#fff" />
-              <rect x="12" y="12" width="48" height="48" fill="#1B2430" />
-              <rect x="20" y="20" width="32" height="32" fill="#fff" />
-              <rect x="28" y="28" width="16" height="16" fill="#1B2430" />
-              <rect x="100" y="12" width="48" height="48" fill="#1B2430" />
-              <rect x="108" y="20" width="32" height="32" fill="#fff" />
-              <rect x="116" y="28" width="16" height="16" fill="#1B2430" />
-              <rect x="12" y="100" width="48" height="48" fill="#1B2430" />
-              <rect x="20" y="108" width="32" height="32" fill="#fff" />
-              <rect x="28" y="116" width="16" height="16" fill="#1B2430" />
-              {[0, 1, 2, 3, 4, 5, 6].map((r) =>
-                [0, 1, 2, 3, 4, 5, 6].map((c) =>
-                  (r + c) % 3 === 0 ? (
-                    <rect key={`${r}-${c}`} x={68 + c * 8} y={68 + r * 8} width="6" height="6" fill="#1B2430" />
-                  ) : null,
-                ),
-              )}
-            </svg>
-          </div>
-          <p className="mt-3 text-[11px] text-[#8B93A1]">Can&apos;t scan? Enter this key manually:</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tracking-wide text-[#1B2430]">{MANUAL_KEY}</p>
-        </div>
-
-        <p className="mb-3 mt-5 text-[12px] text-[#1B2430]">Enter the 6-digit code from your app</p>
-        <OtpInput value={verifyCode} onChange={setVerifyCode} />
-
-        <div className="mt-5 flex gap-3">
-          <button type="button" onClick={() => setStep("twofaChoose")} className={btnSecondary}>
-            Back
-          </button>
-          <button
-            type="button"
-            disabled={!verifyComplete}
-            onClick={() => setStep("twofaBackup")}
-            className={btnPrimary}
-          >
-            Verify &amp; continue
-          </button>
-        </div>
-      </Modal>
-    );
-  }
-
-  /* ---------- backup codes ---------- */
-  if (step === "twofaBackup") {
-    return (
-      <Modal label="Save your backup codes" onClose={closeModal} width="max-w-[480px]">
-        <ModalHeader
-          title="Save your backup codes"
-          subtitle="Step 2 of 2 · Use one if you lose your phone. Each code works once."
-          onClose={closeModal}
-        />
-
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E7EAF0] bg-[#F6F7F9] p-4 font-mono text-[13px] text-[#1B2430]">
-          {BACKUP_CODES.map((c) => (
-            <span key={c} className="rounded-lg bg-white px-3 py-2 text-center tracking-wide">
-              {c}
-            </span>
-          ))}
-        </div>
-
-        <div className="mt-4 flex gap-3">
-          <button
-            type="button"
-            onClick={() => navigator.clipboard?.writeText(BACKUP_CODES.join("\n"))}
-            className={`${btnSecondary} flex items-center justify-center gap-2`}
-          >
-            <Icon name="copy" size={14} />
-            Copy all
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              downloadFile("glowbe-backup-codes.txt", BACKUP_CODES.join("\n"), "text/plain;charset=utf-8;")
-            }
-            className={`${btnSecondary} flex items-center justify-center gap-2`}
-          >
-            <Icon name="download" size={14} />
-            Download .txt
-          </button>
-        </div>
-
-        <div className="mt-4">
-          <Notice icon="warn" tone="warn">
-            Store these somewhere safe and private. We can&apos;t show them again, but you can generate new ones in
-            Settings.
-          </Notice>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            enableTwoFactor();
-            setStep("otp");
-          }}
-          className={`${btnPrimary} mt-5`}
-        >
-          I&apos;ve saved my codes
-        </button>
       </Modal>
     );
   }
@@ -532,10 +386,22 @@ export default function WithdrawModal() {
         </div>
 
         <p className="mb-3 mt-5 text-[12px] text-[#1B2430]">Enter the 6-digit code from your authenticator app</p>
-        <OtpInput value={code} onChange={setCode} />
+        <OtpInput
+          value={code}
+          onChange={(v) => {
+            setCode(v);
+            setOtpError("");
+          }}
+        />
+        {otpError ? <p className="mt-2 text-[12px] text-[#DC2626]">{otpError}</p> : null}
 
-        <button type="button" onClick={confirm} disabled={!codeComplete} className={`${btnPrimary} mt-4`}>
-          Confirm withdrawal
+        <button
+          type="button"
+          onClick={confirm}
+          disabled={!codeComplete || otpPending}
+          className={`${btnPrimary} mt-4`}
+        >
+          {otpPending ? "Verifying…" : "Confirm withdrawal"}
         </button>
       </Modal>
     );

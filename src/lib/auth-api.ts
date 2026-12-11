@@ -21,6 +21,22 @@ export type CurrentUser = {
   phone_number: string | null;
   profile_picture: string | null;
   email_verified: boolean;
+  totp_enabled?: boolean;
+  identity_country?: string | null;
+  bvn_last4?: string | null;
+  identity_submitted_at?: string | null;
+};
+
+export type TwoFaStatus = {
+  enabled: boolean;
+  enabledAt: string | null;
+  backupCodesRemaining: number;
+};
+
+export type TwoFaSetup = {
+  otpauthUrl: string;
+  qrDataUrl: string;
+  manualKey: string;
 };
 
 let cachedUser: CurrentUser | null = null;
@@ -186,4 +202,56 @@ export async function changePassword(currentPassword: string, newPassword: strin
     saveSession(payload.data.accessToken, payload.data.refreshToken);
   }
   return payload;
+}
+
+export async function fetchTwoFaStatus() {
+  const payload = await apiFetch<TwoFaStatus>("/api/auth/2fa/status");
+  return payload.data ?? { enabled: false, enabledAt: null, backupCodesRemaining: 0 };
+}
+
+export async function startTwoFaSetup() {
+  const payload = await apiFetch<TwoFaSetup>("/api/auth/2fa/setup", { method: "POST", body: {} });
+  if (!payload.data) throw new AuthApiError(500, { success: false, message: "Could not start 2FA setup" });
+  return payload.data;
+}
+
+export async function confirmTwoFaSetup(code: string) {
+  const payload = await apiFetch<{ enabled: boolean; backupCodes: string[]; backupCodesRemaining: number }>(
+    "/api/auth/2fa/confirm",
+    { method: "POST", body: { code } },
+  );
+  return payload;
+}
+
+export async function verifyTwoFaCode(code: string) {
+  const payload = await apiFetch<{ verified: boolean; backupCodesRemaining: number }>("/api/auth/2fa/verify", {
+    method: "POST",
+    body: { code },
+  });
+  return payload;
+}
+
+export async function disableTwoFa(code: string) {
+  return apiFetch<undefined>("/api/auth/2fa/disable", { method: "POST", body: { code } });
+}
+
+export async function regenerateBackupCodes(code: string) {
+  const payload = await apiFetch<{ backupCodes: string[]; backupCodesRemaining: number }>(
+    "/api/auth/2fa/backup-codes/regenerate",
+    { method: "POST", body: { code } },
+  );
+  return payload;
+}
+
+/** Finish login after password when TOTP is required. Uses the short-lived pre2fa token. */
+export async function verifyTwoFaLogin(pre2faToken: string, code: string) {
+  const response = await fetch(`${API_URL}/api/auth/2fa/verify-login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${pre2faToken}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+  return parse<{ accessToken: string; refreshToken: string; user?: CurrentUser }>(response);
 }

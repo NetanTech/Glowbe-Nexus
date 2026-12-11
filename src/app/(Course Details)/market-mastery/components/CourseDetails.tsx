@@ -1,4 +1,4 @@
-import Link from "next/link";
+import BuyCourseButton from "./BuyCourseButton";
 
 const outcomes = [
   "Analyse advanced market structure and liquidity concepts.",
@@ -149,14 +149,7 @@ export default function CourseDetails() {
         </div>
 
         <aside className="rounded-2xl bg-[#F4F6F8] p-5 sm:p-6 lg:sticky lg:top-24">
-          <p className="text-[22px] font-bold tracking-tight text-foreground">From $99</p>
-          <Link
-            href="/register"
-            className="btn-primary mt-4 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold"
-          >
-            Buy now
-            <span aria-hidden="true">→</span>
-          </Link>
+          <BuyCourseButton />
           <ul className="mt-5 space-y-3.5">
             {facts.map((fact) => (
               <li key={fact.label} className="flex items-center gap-2.5 text-[13px] text-muted">

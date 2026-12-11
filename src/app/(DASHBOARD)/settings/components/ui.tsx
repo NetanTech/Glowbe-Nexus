@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AuthApiError, verifyTwoFaCode } from "@/src/lib/auth-api";
 import { SetIcon, type SetIconName } from "./icons";
 
 export const btnPrimary =
@@ -214,10 +215,25 @@ export function TwoFactorStep({
 }) {
   const [code, setCodeState] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit() {
+    if (code.length < 6 || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await verifyTwoFaCode(code);
+      onConfirm();
+    } catch (err) {
+      setError(err instanceof AuthApiError ? err.message : "That code is incorrect. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div>
-      <p className="text-[12px] text-[#667085]">Enter the 6-digit code from your authenticator app.</p>
+      <p className="text-[12px] text-[#667085]">Enter the 6-digit code from your authenticator app (or a backup code).</p>
       <div className="mt-3">
         <OtpInput
           value={code}
@@ -233,16 +249,8 @@ export function TwoFactorStep({
         <button type="button" onClick={onBack} className={btnSecondary}>
           Back
         </button>
-        <button
-          type="button"
-          disabled={code.length < 6}
-          onClick={() => {
-            if (code === "000000") return setError("That code is incorrect. Try again.");
-            onConfirm();
-          }}
-          className={btnPrimary}
-        >
-          {confirmLabel}
+        <button type="button" disabled={code.length < 6 || pending} onClick={submit} className={btnPrimary}>
+          {pending ? "Checking…" : confirmLabel}
         </button>
       </div>
     </div>

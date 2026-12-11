@@ -20,15 +20,16 @@ export default function CancelSubscriptionModal({
   ];
 
   return (
-    <Dialog label="Cancel Group Mentorship" onClose={onKeep}>
+    <Dialog label={`Cancel ${sub.tierName}`} onClose={onKeep}>
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#475467]">
           <PIcon name="people" size={18} />
         </span>
         <div>
-          <h2 className="text-[16px] font-semibold text-[#1B2430]">Cancel Group Mentorship?</h2>
+          <h2 className="text-[16px] font-semibold text-[#1B2430]">Cancel {sub.tierName}?</h2>
           <p className="mt-0.5 text-[11px] text-[#8B93A1]">
-            ${sub.amount.toFixed(2)} / month · {sub.id}
+            {sub.currency === "USD" ? "$" : "₦"}
+            {sub.amount.toFixed(2)} / month · {sub.id}
           </p>
         </div>
       </div>

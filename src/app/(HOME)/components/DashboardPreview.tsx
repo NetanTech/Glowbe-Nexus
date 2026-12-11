@@ -72,7 +72,7 @@ export default function DashboardPreview() {
         </div>
 
         <p className="mb-2 text-[11px] font-semibold leading-snug text-foreground sm:mb-3 sm:text-[12px] md:text-[13px]">
-          Hey Isaac, Welcome to Glowbe Nexus, Let&apos;s get investing.
+          Hey John, Welcome to Glowbe Nexus, Let&apos;s get investing.
         </p>
 
         <div className="mb-2 grid grid-cols-2 gap-1.5 sm:mb-3 sm:gap-2 xl:grid-cols-4">

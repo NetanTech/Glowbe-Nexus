@@ -113,7 +113,7 @@ export default function VerificationForm() {
           saveSession(result.data.accessToken, result.data.refreshToken);
         }
         clearDevOtp();
-        router.push("/verification-complete");
+        router.push("/verify-identity");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not verify code");
         setShake(true);

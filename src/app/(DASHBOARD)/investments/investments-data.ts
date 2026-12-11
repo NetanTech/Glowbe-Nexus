@@ -181,11 +181,17 @@ export function getPlacement(id: string) {
   return placements.find((p) => p.id === id) ?? null;
 }
 
-export function getDailyGrowth(id: string, noticeGiven = false) {
+export function getDailyGrowth(id: string, noticeGiven = false): DailyGrowthRow[] {
   if (noticeGiven) {
-    return noticeDailyGrowthById[id] ?? noticeDailyGrowthById["INV-24817"] ?? getDailyGrowth(id);
+    return (
+      noticeDailyGrowthById[id] ??
+      noticeDailyGrowthById["INV-24817"] ??
+      dailyGrowthById[id] ??
+      dailyGrowthById["INV-24817"] ??
+      []
+    );
   }
-  return dailyGrowthById[id] ?? dailyGrowthById["INV-24817"];
+  return dailyGrowthById[id] ?? dailyGrowthById["INV-24817"] ?? [];
 }
 
 export function getReminders(id: string) {
@@ -221,6 +227,58 @@ export function readPendingInvestment(id: string): PendingInvestment | null {
   } catch {
     return null;
   }
+}
+
+export function apiInvestmentToPlacement(row: {
+  id: string;
+  reference?: string;
+  name: string;
+  currency: "USD" | "NGN";
+  principal: number;
+  current?: number;
+  growth?: number;
+  rate: number;
+  tenureYears: number;
+  term?: string;
+  projectedMaturity: number;
+  status: string;
+  startsAt: string;
+  maturesAt: string;
+  progress: number;
+  daysLeft: number;
+}): Placement {
+  const start = new Date(row.startsAt);
+  const maturity = new Date(row.maturesAt);
+  const status: PlacementStatus =
+    row.status === "Notice given" || row.status === "notice"
+      ? "Notice given"
+      : row.status === "Matured" || row.status === "matured"
+        ? "Matured"
+        : "Active";
+
+  return {
+    id: row.reference || row.id,
+    name: row.name,
+    term: row.term || `${row.tenureYears} yr${row.tenureYears === 1 ? "" : "s"}`,
+    principalUsd: row.principal,
+    currentUsd: row.current ?? row.principal,
+    growthUsd: row.growth ?? 0,
+    maturity: maturity.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    progress: row.progress,
+    status,
+    currency: row.currency,
+    startDate: start.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    contractRate: row.rate,
+    targetRange: `${row.rate - 2}–${row.rate + 2}% p.a.`,
+    compounding: "Annual",
+    noticePeriod: "90 days · principal only",
+    earnedTodayUsd: 0,
+    projectedMaturityUsd: row.projectedMaturity,
+    daysLeft: row.daysLeft,
+    startIso: row.startsAt.slice(0, 10),
+    maturityIso: row.maturesAt.slice(0, 10),
+    historyDays: Math.max(1, Math.round((Date.now() - start.getTime()) / (1000 * 60 * 60 * 24))),
+  };
 }
 
 export function pendingToPlacement(pending: PendingInvestment): Placement {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { SupportEmptyIcon } from "../../../../../public/svgs/svg";
 import { SIcon, type SIconName } from "./icons";
 import NewTicketModal from "./NewTicketModal";
 import { useSupport } from "./SupportContext";
@@ -141,18 +142,18 @@ export default function SupportHome() {
           </div>
 
           {tickets.length === 0 ? (
-            <div className="flex flex-col items-center rounded-xl border border-[#ECEEF2] bg-white px-6 py-12 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2F4F7] text-[#23406A]">
-                <SIcon name="ticket" size={18} />
-              </span>
-              <h3 className="mt-4 text-[16px] font-semibold text-[#1B2430]">No support tickets yet</h3>
+            <div className="flex flex-col items-center rounded-xl border border-[#ECEEF2] bg-white px-6 py-12 text-center sm:px-10">
+              <div className="flex min-h-[66px] w-full max-w-[170px] items-center justify-center" aria-hidden>
+                <SupportEmptyIcon className="h-[66px] w-[170px] shrink-0" />
+              </div>
+              <h3 className="mt-6 text-[16px] font-semibold text-[#1B2430]">No support tickets yet</h3>
               <p className="mt-2 max-w-[420px] text-[12px] leading-relaxed text-[#667085]">
                 Questions about a payment, investment or course link? Open a ticket and we&apos;ll reply within 24 hours.
               </p>
               <button
                 type="button"
                 onClick={openModal}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#23406A] px-4 py-2 text-[12px] font-medium text-white hover:bg-[#1B3354]"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#23406A] px-4 py-2.5 text-[12px] font-medium text-white hover:bg-[#1B3354]"
               >
                 <SIcon name="plus" size={14} />
                 Open a ticket

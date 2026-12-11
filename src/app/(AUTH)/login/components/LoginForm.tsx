@@ -4,13 +4,22 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon, GoogleIcon } from "../../components/AuthIcons";
-import { AuthApiError, authRequest, saveDevOtp, saveSession } from "@/src/lib/auth-api";
+import {
+  AuthApiError,
+  authRequest,
+  saveDevOtp,
+  saveSession,
+  verifyTwoFaLogin,
+} from "@/src/lib/auth-api";
 
 export default function LoginForm() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [pre2faToken, setPre2faToken] = useState<string | null>(null);
+  const [twoFaEmail, setTwoFaEmail] = useState("");
+  const [twoFaCode, setTwoFaCode] = useState("");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -22,9 +31,20 @@ export default function LoginForm() {
 
     try {
       const result = await authRequest<{
-        accessToken: string;
-        refreshToken: string;
+        accessToken?: string;
+        refreshToken?: string;
+        requires2fa?: boolean;
+        pre2faToken?: string;
+        email?: string;
       }>("/api/auth/login", { email, password });
+
+      if (result.data?.requires2fa && result.data.pre2faToken) {
+        setPre2faToken(result.data.pre2faToken);
+        setTwoFaEmail(result.data.email || email);
+        setTwoFaCode("");
+        return;
+      }
+
       if (result.data?.accessToken && result.data.refreshToken) {
         saveSession(result.data.accessToken, result.data.refreshToken);
       }
@@ -45,6 +65,82 @@ export default function LoginForm() {
     } finally {
       setPending(false);
     }
+  }
+
+  async function onVerify2fa(e: FormEvent) {
+    e.preventDefault();
+    if (!pre2faToken || twoFaCode.trim().length < 6) return;
+    setError("");
+    setPending(true);
+    try {
+      const result = await verifyTwoFaLogin(pre2faToken, twoFaCode.trim());
+      if (result.data?.accessToken && result.data.refreshToken) {
+        saveSession(result.data.accessToken, result.data.refreshToken);
+      }
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify that code");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (pre2faToken) {
+    return (
+      <div>
+        <h1 className="text-[28px] font-bold tracking-tight text-foreground sm:text-[32px]">
+          Two-factor authentication
+        </h1>
+        <p className="mt-2 text-[14px] text-muted">
+          Enter the 6-digit code from your authenticator app
+          {twoFaEmail ? (
+            <>
+              {" "}
+              for <span className="font-medium text-foreground">{twoFaEmail}</span>
+            </>
+          ) : null}
+          .
+        </p>
+
+        <form onSubmit={onVerify2fa} className="mt-7 space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-medium text-foreground">Authentication code</span>
+            <input
+              required
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/[^\dA-Za-z-]/g, "").slice(0, 12))}
+              placeholder="123456"
+              className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm tracking-[0.2em] outline-none transition focus:border-brand"
+            />
+          </label>
+
+          {error ? <p className="text-[13px] text-red-600">{error}</p> : null}
+
+          <button
+            type="submit"
+            disabled={pending || twoFaCode.trim().length < 6}
+            className="btn-primary mt-2 w-full rounded-xl px-4 py-3.5 text-sm font-semibold disabled:opacity-70"
+          >
+            {pending ? "Verifying..." : "Verify and continue"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPre2faToken(null);
+              setTwoFaCode("");
+              setError("");
+            }}
+            className="w-full rounded-xl px-4 py-3 text-sm font-medium text-muted hover:text-foreground"
+          >
+            Back to sign in
+          </button>
+        </form>
+      </div>
+    );
   }
 
   return (
