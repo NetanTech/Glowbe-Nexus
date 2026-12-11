@@ -2,6 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { fetchTwoFaStatus } from "@/src/lib/auth-api";
+import {
+  DISPLAY_CURRENCY_EVENT,
+  getDisplayCurrency,
+  setDisplayCurrency,
+  type DisplayCurrency,
+} from "@/src/lib/display-currency";
 import { fetchWalletLedger, fetchWallets, type ApiWallet } from "@/src/lib/wallet-api";
 import { formatDisplayDate, type Currency } from "./wallet-utils";
 
@@ -86,7 +92,7 @@ export function WalletProvider({
   /** Demo edges: empty wallet, load failure (WLT-503), or a fresh-deposit withdrawal hold. */
   edge?: "empty" | "error" | "hold" | null;
 }) {
-  const [currency, setCurrency] = useState<Currency>("USD");
+  const [currency, setCurrencyState] = useState<Currency>("NGN");
   const [modal, setModal] = useState<ModalName>(null);
   const [kycVerified, setKycVerified] = useState(true);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
@@ -95,25 +101,39 @@ export function WalletProvider({
   // Defer Date.now() until after mount. Next.js cacheComponents forbids current time during prerender.
   const [lastDepositAt, setLastDepositAt] = useState<Date | null>(null);
 
-  const [wallets, setWallets] = useState<Record<Currency, Balances>>(
-    edge === "empty" ? EMPTY_WALLETS : FUNDED_WALLETS,
-  );
-  const [transactions, setTransactions] = useState<Transaction[]>(
-    edge === "empty" ? [] : initialTransactions,
-  );
+  // Live mode starts empty; only demo edges use fake funded balances.
+  const [wallets, setWallets] = useState<Record<Currency, Balances>>(EMPTY_WALLETS);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+
+  const setCurrency = useCallback((next: Currency) => {
+    setCurrencyState(next);
+    setDisplayCurrency(next as DisplayCurrency);
+  }, []);
 
   useEffect(() => {
-    if (edge === "empty") {
+    setCurrencyState(getDisplayCurrency());
+    const onCurrency = (e: Event) => {
+      setCurrencyState((e as CustomEvent<DisplayCurrency>).detail);
+    };
+    window.addEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
+    return () => window.removeEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
+  }, []);
+
+  useEffect(() => {
+    if (!edge || edge === "empty") {
       setLastDepositAt(null);
       return;
     }
     if (edge === "hold") {
+      setWallets(FUNDED_WALLETS);
+      setTransactions(initialTransactions);
       // Demo: deposit 2h ago (still inside the 24h window).
       setLastDepositAt(new Date(Date.now() - 2 * 60 * 60 * 1000));
       return;
     }
-    // Demo: deposit older than 24h so withdraw is unlocked by default.
-    setLastDepositAt(new Date(Date.now() - 48 * 60 * 60 * 1000));
+    if (edge === "error") {
+      setLastDepositAt(null);
+    }
   }, [edge]);
 
   const applyApiWallets = useCallback((rows: ApiWallet[]) => {

@@ -28,17 +28,23 @@ function initialsFrom(name: string) {
 
 export default function AccountMenu() {
   const router = useRouter();
-  const [fullName, setFullName] = useState("John Doe");
-  const [email, setEmail] = useState("john.doe@gmail.com");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
-  const [verified, setVerified] = useState(true);
+  const [verified, setVerified] = useState(false);
   const [currency, setCurrency] = useState<DisplayCurrency>("NGN");
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const apply = (user: CurrentUser | null) => {
-      if (!user) return;
+      if (!user) {
+        setFullName("");
+        setEmail("");
+        setPhoto(null);
+        setVerified(false);
+        return;
+      }
       if (user.name?.trim()) setFullName(user.name.trim());
       setEmail(user.email || "");
       setPhoto(user.profile_picture || null);
@@ -46,7 +52,7 @@ export default function AccountMenu() {
     };
 
     apply(getCachedUser());
-    fetchCurrentUser().then(apply).catch(() => undefined);
+    fetchCurrentUser().then(apply).catch(() => apply(null));
     setCurrency(getDisplayCurrency());
 
     const onUpdated = (e: Event) => apply((e as CustomEvent<CurrentUser>).detail);
@@ -77,6 +83,10 @@ export default function AccountMenu() {
 
   function logout() {
     clearSession();
+    setFullName("");
+    setEmail("");
+    setPhoto(null);
+    setVerified(false);
     setOpen(false);
     router.push("/login");
   }
@@ -86,7 +96,7 @@ export default function AccountMenu() {
     setDisplayCurrency(next);
   }
 
-  const initials = initialsFrom(fullName);
+  const initials = initialsFrom(fullName || "GN");
 
   return (
     <div ref={menuRef} className="relative">

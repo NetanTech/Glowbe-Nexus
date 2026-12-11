@@ -7,21 +7,23 @@ import GrowthChart from "./GrowthChart";
 import ProfileChecklist from "./ProfileChecklist";
 
 export default function DashboardHome() {
-  const [name, setName] = useState("John");
+  const [name, setName] = useState("");
 
   useEffect(() => {
     fetchCurrentUser()
       .then((user) => {
         const first = user?.name?.trim().split(" ")[0];
-        if (first) setName(first);
+        setName(first || "");
       })
-      .catch(() => undefined);
+      .catch(() => setName(""));
   }, []);
 
   return (
     <div className="space-y-7">
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight text-[#101828]">Hey {name},</h1>
+        <h1 className="text-[28px] font-semibold tracking-tight text-[#101828]">
+          {name ? `Hey ${name},` : "Hey,"}
+        </h1>
         <p className="mt-1.5 text-[14px] text-[#667085]">Welcome to Glowbe Nexus, Let&apos;s get investing.</p>
       </div>
 

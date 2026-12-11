@@ -16,16 +16,21 @@ function PaymentReturnHandler() {
 
   useEffect(() => {
     const fund = params.get("fund");
-    const reference = params.get("reference");
-    if ((fund !== "paystack" && fund !== "flutterwave") || !reference) return;
+    // Our redirect uses reference=; Flutterwave may also append tx_ref / status.
+    const reference = params.get("reference") || params.get("tx_ref") || "";
+    const flwStatus = (params.get("status") || "").toLowerCase();
+    const looksFlutterwave =
+      fund === "flutterwave" || Boolean(params.get("tx_ref")) || flwStatus === "successful";
+    const looksPaystack = fund === "paystack";
+
+    if (!reference || (!looksFlutterwave && !looksPaystack)) return;
 
     let cancelled = false;
     (async () => {
       try {
-        const result =
-          fund === "flutterwave"
-            ? await verifyFlutterwaveFunding(reference)
-            : await verifyPaystackFunding(reference);
+        const result = looksFlutterwave
+          ? await verifyFlutterwaveFunding(reference)
+          : await verifyPaystackFunding(reference);
         if (cancelled) return;
         if (result?.wallets) applyApiWallets(result.wallets);
         await refreshWallets();

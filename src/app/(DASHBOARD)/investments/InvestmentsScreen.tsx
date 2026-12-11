@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  DISPLAY_CURRENCY_EVENT,
+  getDisplayCurrency,
+  setDisplayCurrency,
+  type DisplayCurrency,
+} from "@/src/lib/display-currency";
 import { Flag, type Currency } from "../wallet/components/wallet-utils";
 import InvestmentsAnalytics from "./components/InvestmentsAnalytics";
 import InvestmentsEmpty from "./components/InvestmentsEmpty";
@@ -231,13 +237,25 @@ function maturedSeenKey(id: string) {
 export default function InvestmentsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [currency, setCurrency] = useState<Currency>("USD");
+  const [currency, setCurrencyState] = useState<Currency>("NGN");
   const [tab, setTab] = useState<Tab>("Overview");
   const [range, setRange] = useState<Range>("All");
   const [filter, setFilter] = useState<Filter>("Active");
   const [maturedPlacement, setMaturedPlacement] = useState<Placement | null>(null);
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [loaded, setLoaded] = useState(false);
+
+  function setCurrency(next: Currency) {
+    setCurrencyState(next);
+    setDisplayCurrency(next as DisplayCurrency);
+  }
+
+  useEffect(() => {
+    setCurrencyState(getDisplayCurrency());
+    const onCurrency = (e: Event) => setCurrencyState((e as CustomEvent<DisplayCurrency>).detail);
+    window.addEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
+    return () => window.removeEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
+  }, []);
 
   useEffect(() => {
     let active = true;

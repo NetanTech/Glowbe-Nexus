@@ -45,6 +45,7 @@ export async function initializeFlutterwaveFunding(input: { amount: number; curr
     body: {
       amount: input.amount,
       currency: input.currency || "NGN",
+      returnOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
     },
   });
   if (!payload.data?.authorizationUrl) {
@@ -82,6 +83,7 @@ export async function initializePaystackFunding(input: {
       amount: input.amount,
       currency: input.currency || "NGN",
       channel: input.channel || "card",
+      returnOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
     },
   });
   if (!payload.data?.authorizationUrl) {

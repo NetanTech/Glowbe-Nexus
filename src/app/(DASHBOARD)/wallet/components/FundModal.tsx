@@ -40,7 +40,7 @@ import {
   type Currency,
 } from "./wallet-utils";
 
-type Method = "card" | "bank" | "flutterwave";
+type Method = "paystack" | "flutterwave";
 type Step =
   | "form"
   | "review"
@@ -51,16 +51,23 @@ type Step =
   | "awaiting"
   | "success";
 
-const METHODS: Record<Currency, { id: Method; title: string; sub: string; icon: IconName; provider: string }[]> = {
-  NGN: [
-    { id: "card", title: "Debit card", sub: "Visa, Mastercard, Verve · via Paystack", icon: "card", provider: "Paystack" },
-    { id: "bank", title: "Bank transfer to your account", sub: "Your dedicated Moniepoint account · no fee", icon: "bank", provider: "Moniepoint" },
-    { id: "flutterwave", title: "Flutterwave", sub: "Card or bank transfer · via Flutterwave", icon: "swap", provider: "Flutterwave" },
-  ],
-  USD: [
-    { id: "card", title: "Debit or credit card", sub: "Visa, Mastercard · via Stripe", icon: "card", provider: "Stripe" },
-  ],
-};
+/** NGN wallet funding is Paystack + Flutterwave only. */
+const METHODS: { id: Method; title: string; sub: string; icon: IconName; provider: string }[] = [
+  {
+    id: "paystack",
+    title: "Paystack",
+    sub: "Debit card · Visa, Mastercard, Verve",
+    icon: "card",
+    provider: "Paystack",
+  },
+  {
+    id: "flutterwave",
+    title: "Flutterwave",
+    sub: "Card or bank transfer · via Flutterwave",
+    icon: "swap",
+    provider: "Flutterwave",
+  },
+];
 
 const QUICK: Record<Currency, number[]> = {
   NGN: [100000, 250000, 500000, 1000000],
@@ -103,7 +110,7 @@ export default function FundModal() {
   const [step, setStep] = useState<Step>("form");
   const [ccy, setCcy] = useState<Currency>(initial);
   const [raw, setRaw] = useState(String(QUICK[initial][2]));
-  const [method, setMethod] = useState<Method>("card");
+  const [method, setMethod] = useState<Method>("paystack");
   const [reference, setReference] = useState("");
   const [lockedAt, setLockedAt] = useState(() => new Date(0));
   const [rate, setRate] = useState(USD_NGN_RATE);
@@ -152,12 +159,11 @@ export default function FundModal() {
   }, [step]);
 
   const amount = toNumber(raw);
-  const methods = METHODS[ccy];
-  const provider = (methods.find((m) => m.id === method) ?? methods[0]).provider;
+  const provider = (METHODS.find((m) => m.id === method) ?? METHODS[0]).provider;
   const aboveMin = amount >= MIN[ccy];
-  const canContinue = method === "bank" || aboveMin;
+  const canContinue = ccy === "NGN" && aboveMin && !payPending;
   const deposit = transactions.find((t) => t.reference === reference);
-  const methodLabel = method === "card" ? `Card · Visa •••• 4821 (${provider})` : provider;
+  const methodLabel = provider;
   const approxCcy = other(ccy);
   // Demo: USD review uses a cached rate when live FX is unavailable.
   const useCachedRate = ccy === "USD" && !ratesLive;
@@ -176,60 +182,57 @@ export default function FundModal() {
 
   function switchWallet(c: Currency) {
     setCcy(c);
-    setMethod("card");
+    setMethod("paystack");
     setRaw(String(QUICK[c][2]));
     setRatesLive(true);
+    setPayError("");
   }
 
   function next() {
-    if (method === "bank") {
-      setStep("transfer");
+    if (ccy !== "NGN") {
+      setPayError("Fund the NGN wallet with Paystack or Flutterwave. USD funding is not available yet.");
       return;
     }
-    setLockedAt(new Date(Date.now() - (ccy === "USD" ? 40 * 60_000 : 0)));
-    setRatesLive(ccy !== "USD");
+    setPayError("");
+    setLockedAt(new Date());
+    setRatesLive(true);
     setRate(USD_NGN_RATE);
     setStep("review");
   }
 
   async function attemptPay() {
+    if (ccy !== "NGN") {
+      setPayError("Fund the NGN wallet with Paystack or Flutterwave. USD funding is not available yet.");
+      return;
+    }
+
     const age = Date.now() - lockedAt.getTime();
     if (age > RATE_LOCK_MS || !ratesLive) {
       setStep("rateUpdated");
       return;
     }
 
-    // PRD: NGN card funding via Paystack or Flutterwave. Credit only after webhook/verify.
-    if (ccy === "NGN" && (method === "card" || method === "flutterwave")) {
-      setPayPending(true);
-      setPayError("");
-      try {
-        const init =
-          method === "flutterwave"
-            ? await initializeFlutterwaveFunding({ amount, currency: "NGN" })
-            : await initializePaystackFunding({ amount, currency: "NGN", channel: "card" });
-        setReference(init.reference);
-        window.location.href = init.authorizationUrl;
-        return;
-      } catch (err) {
-        setPayError(
-          err instanceof AuthApiError || err instanceof Error
-            ? err.message
-            : method === "flutterwave"
-              ? "Could not start Flutterwave"
-              : "Could not start Paystack"
-        );
-        setPayPending(false);
-        return;
-      }
-    }
-
-    if (ccy === "USD") {
-      setPayError("USD card funding (Stripe / PayPal) is next. NGN wallets stay separate.");
+    // NGN wallet funding: Paystack or Flutterwave only. Credit after webhook/verify.
+    setPayPending(true);
+    setPayError("");
+    try {
+      const init =
+        method === "flutterwave"
+          ? await initializeFlutterwaveFunding({ amount, currency: "NGN" })
+          : await initializePaystackFunding({ amount, currency: "NGN", channel: "card" });
+      setReference(init.reference);
+      window.location.href = init.authorizationUrl;
       return;
+    } catch (err) {
+      setPayError(
+        err instanceof AuthApiError || err instanceof Error
+          ? err.message
+          : method === "flutterwave"
+            ? "Could not start Flutterwave"
+            : "Could not start Paystack"
+      );
+      setPayPending(false);
     }
-
-    beginPayment("success");
   }
 
   function beginPayment(outcome: "success" | "failed" | "awaiting", existingRef?: string) {
@@ -521,7 +524,7 @@ export default function FundModal() {
 
         <div className="mt-4 space-y-2.5">
           <InfoRow label="Wallet" value={`${ccy} wallet`} />
-          <InfoRow label="Method" value={method === "card" ? `Card · Visa **** 4821` : methodLabel} />
+          <InfoRow label="Method" value={methodLabel} />
           <InfoRow label="Fee" value={formatMoney(0, ccy)} />
         </div>
         <hr className="my-3 border-[#E7EAF0]" />
@@ -768,11 +771,11 @@ export default function FundModal() {
         symbol={SYMBOL[ccy]}
         value={raw}
         onChange={setRaw}
-        invalid={method !== "bank" && raw !== "" && !aboveMin}
+        invalid={raw !== "" && !aboveMin}
       />
-      {method !== "bank" && raw !== "" && !aboveMin && (
+      {raw !== "" && !aboveMin ? (
         <p className="mt-1.5 text-[11px] text-[#DC2626]">Minimum is {formatMoney(MIN[ccy], ccy)}.</p>
-      )}
+      ) : null}
 
       <div className="mt-3 flex flex-wrap gap-2">
         {QUICK[ccy].map((v) => (
@@ -789,24 +792,36 @@ export default function FundModal() {
         ))}
       </div>
 
-      <p className="mb-2 mt-5 text-[12px] font-medium text-[#1B2430]">Payment method</p>
-      <div className="space-y-2" role="radiogroup" aria-label="Payment method">
-        {methods.map((m) => (
-          <RadioCard
-            key={m.id}
-            selected={method === m.id}
-            onSelect={() => setMethod(m.id)}
-            icon={m.icon}
-            title={m.title}
-            sub={m.sub}
-            trailing="Instant"
-          />
-        ))}
-      </div>
+      {ccy === "NGN" ? (
+        <>
+          <p className="mb-2 mt-5 text-[12px] font-medium text-[#1B2430]">Payment method</p>
+          <div className="space-y-2" role="radiogroup" aria-label="Payment method">
+            {METHODS.map((m) => (
+              <RadioCard
+                key={m.id}
+                selected={method === m.id}
+                onSelect={() => setMethod(m.id)}
+                icon={m.icon}
+                title={m.title}
+                sub={m.sub}
+                trailing="Instant"
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="my-5">
+          <Notice tone="warn" icon="info">
+            USD funding is not available yet. Switch to the NGN wallet and fund with Paystack or Flutterwave.
+          </Notice>
+        </div>
+      )}
 
       <div className="my-4">
-        <Notice>Your wallet is credited only after the payment provider confirms the payment, usually within seconds.</Notice>
+        <Notice>Your wallet is credited only after Paystack or Flutterwave confirms the payment.</Notice>
       </div>
+
+      {payError ? <p className="mb-3 text-[13px] text-red-600">{payError}</p> : null}
 
       <button type="button" onClick={next} disabled={!canContinue} className={btnPrimary}>
         Continue
