@@ -118,7 +118,7 @@ export default function AccountMenu() {
         )}
         <ChevronIcon
           size={16}
-          className={`mr-0.5 text-[#98A2B3] transition-transform ${open ? "rotate-180" : ""}`}
+          className={`mr-0.5 hidden text-[#98A2B3] transition-transform sm:block ${open ? "rotate-180" : ""}`}
         />
       </button>
 

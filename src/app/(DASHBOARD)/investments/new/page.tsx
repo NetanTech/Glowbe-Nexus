@@ -567,9 +567,9 @@ export default function NewInvestmentPage() {
   }
 
   return (
-    <div className="pb-10">
+    <div className="w-full min-w-0 max-w-full pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[22px] font-semibold tracking-tight text-[#1B2430] sm:text-[24px]">
             New investment
           </h1>
@@ -586,7 +586,7 @@ export default function NewInvestmentPage() {
         </button>
       </div>
 
-      <ol className="mt-6 flex flex-wrap items-center gap-2 sm:gap-3">
+      <ol className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         {STEPS.map((item, index) => {
           const active = step === item.id;
           const done = step > item.id;
@@ -649,9 +649,9 @@ export default function NewInvestmentPage() {
         })}
       </ol>
 
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.9fr)]">
-        <div className="space-y-8">
-          <section>
+      <div className="mt-6 grid w-full min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.9fr)]">
+        <div className="min-w-0 space-y-8">
+          <section className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[14px] font-semibold text-[#1B2430]">
                 <span className="text-[#23406A]">1.</span> Choose a growth portfolio
@@ -664,7 +664,7 @@ export default function NewInvestmentPage() {
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {PORTFOLIOS.map((item) => {
                 const selected = item.id === portfolioId;
                 return (
@@ -675,7 +675,7 @@ export default function NewInvestmentPage() {
                       setPortfolioId(item.id);
                       setStep(1);
                     }}
-                    className={`box-border flex min-h-[240px] w-full flex-col rounded-xl border bg-white p-3.5 text-left transition-colors ${
+                    className={`box-border flex min-h-[200px] w-full flex-col rounded-xl border bg-white p-3.5 text-left transition-colors sm:min-h-[240px] ${
                       selected
                         ? "border-[#1B2838] shadow-[inset_0_0_0_1px_#1B2838]"
                         : "border-[#E7E7E7] hover:border-[#C9D0DA]"
@@ -735,14 +735,14 @@ export default function NewInvestmentPage() {
             </div>
           </section>
 
-          <div className="rounded-xl border border-[#E7E7E7] bg-white p-4 sm:p-5">
-            <section>
+          <div className="min-w-0 rounded-xl border border-[#E7E7E7] bg-white p-4 sm:p-5">
+            <section className="min-w-0">
               <h2 className="text-[14px] font-semibold text-[#1B2430]">
                 <span className="text-[#23406A]">2.</span> Amount &amp; tenure
               </h2>
 
               <p className="mt-4 text-[12px] font-medium text-[#667085]">Fund from</p>
-              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
                 {(["USD", "NGN"] as const).map((c) => {
                   const selected = wallet === c;
                   return (
@@ -754,25 +754,25 @@ export default function NewInvestmentPage() {
                         setStep(2);
                         if (amountText === "") setAmountText("10000");
                       }}
-                      className={`flex items-center justify-between rounded-[10px] border px-4 py-3 text-left transition-colors ${
+                      className={`flex min-w-0 items-center justify-between gap-3 rounded-[10px] border px-3 py-3 text-left transition-colors sm:px-4 ${
                         selected
                           ? "border-[#1B2838] bg-[#F7F9FC] shadow-[inset_0_0_0_1px_#1B2838]"
                           : "border-[#E7E7E7] hover:border-[#C9D0DA]"
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <Flag currency={c} size={20} />
-                        <span>
+                        <span className="min-w-0">
                           <span className="block text-[13px] font-semibold text-[#1B2430]">
                             {c} wallet
                           </span>
-                          <span className="block text-[11px] text-[#8B93A1]">
+                          <span className="block truncate text-[11px] text-[#8B93A1]">
                             {formatMoney(balances[c], c)} available
                           </span>
                         </span>
                       </span>
                       <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                           selected ? "border-[#1B2838] bg-[#1B2838]" : "border-[#D0D5DD]"
                         }`}
                       >
@@ -783,8 +783,8 @@ export default function NewInvestmentPage() {
                 })}
               </div>
 
-              <div className="mt-5 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
+              <div className="mt-5 flex min-w-0 flex-col gap-2">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <p className="text-[14px] font-medium tracking-[-0.28px] text-[#242424]">
                     Amount to invest
                   </p>
@@ -793,13 +793,13 @@ export default function NewInvestmentPage() {
                   </p>
                 </div>
                 <div
-                  className={`flex h-[60px] items-center gap-2 rounded-[10px] bg-white px-4 ${
+                  className={`flex h-[60px] min-w-0 items-center gap-2 rounded-[10px] bg-white px-3 sm:px-4 ${
                     belowMinimum || overBalance
                       ? "border-[1.5px] border-[#D42620]"
                       : "border border-[#E7E7E7] focus-within:border-[#2A446B]"
                   }`}
                 >
-                  <span className="text-[24px] font-semibold leading-9 tracking-[-0.48px] text-[#6C6C6C]">
+                  <span className="shrink-0 text-[22px] font-semibold leading-9 tracking-[-0.48px] text-[#6C6C6C] sm:text-[24px]">
                     {wallet === "USD" ? "$" : "₦"}
                   </span>
                   <input
@@ -810,12 +810,12 @@ export default function NewInvestmentPage() {
                       setStep(2);
                     }}
                     placeholder="0.00"
-                    className="min-w-0 flex-1 bg-transparent text-[24px] font-semibold leading-9 tracking-[-0.48px] text-black outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-[22px] font-semibold leading-9 tracking-[-0.48px] text-black outline-none sm:text-[24px]"
                   />
                   <button
                     type="button"
                     onClick={setMax}
-                    className="rounded-lg border border-[#E7E7E7] bg-white px-4 py-2 text-[14px] font-medium tracking-[-0.28px] text-black hover:bg-[#F9F9F9]"
+                    className="shrink-0 rounded-lg border border-[#E7E7E7] bg-white px-3 py-2 text-[14px] font-medium tracking-[-0.28px] text-black hover:bg-[#F9F9F9] sm:px-4"
                   >
                     Max
                   </button>
@@ -893,7 +893,7 @@ export default function NewInvestmentPage() {
               </div>
 
               <p className="mt-5 text-[12px] font-medium text-[#667085]">Tenure</p>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
                 {TENURES.map((years) => {
                   const selected = tenure === years;
                   const matures = addYears(START, years);
@@ -909,7 +909,7 @@ export default function NewInvestmentPage() {
                         setTenure(years);
                         setStep(2);
                       }}
-                      className={`rounded-xl border px-3 py-3 text-center transition-colors ${
+                      className={`min-w-0 rounded-xl border px-2 py-3 text-center transition-colors sm:px-3 ${
                         selected
                           ? "border-[#1B2838] bg-[#F7F9FC] text-[#1B2430] shadow-[inset_0_0_0_1px_#1B2838]"
                           : "border-[#E7E7E7] bg-white text-[#1B2430] hover:border-[#C9D0DA]"
@@ -947,8 +947,8 @@ export default function NewInvestmentPage() {
           </div>
         </div>
 
-        <aside className="xl:sticky xl:top-4">
-          <div className="rounded-xl border border-[#E7E7E7] bg-white p-5">
+        <aside className="min-w-0 xl:sticky xl:top-4">
+          <div className="min-w-0 rounded-xl border border-[#E7E7E7] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[15px] font-semibold text-[#1B2430]">Your projection</h2>
               <span className="rounded-full bg-[#F2F4F7] px-2.5 py-1 text-[11px] font-medium text-[#667085]">
@@ -1044,7 +1044,7 @@ export default function NewInvestmentPage() {
                           }}
                         />
                       </div>
-                      <span className="w-[88px] shrink-0 text-right text-[12px] font-medium tabular-nums text-[#1B2430]">
+                      <span className="w-[72px] shrink-0 truncate text-right text-[11px] font-medium tabular-nums text-[#1B2430] sm:w-[88px] sm:text-[12px]">
                         {formatMoney(row.value, wallet)}
                       </span>
                     </div>

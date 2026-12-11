@@ -36,9 +36,9 @@ export default function PurchasesSummary({
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-lg bg-[#F8F9FB] p-3">
+            <div key={s.label} className="min-w-0 rounded-lg bg-[#F8F9FB] p-2.5 sm:p-3">
               <p className="text-[18px] font-semibold text-[#1B2430]">{s.value}</p>
-              <p className="mt-0.5 text-[11px] text-[#8B93A1]">{s.label}</p>
+              <p className="mt-0.5 truncate text-[11px] text-[#8B93A1]">{s.label}</p>
             </div>
           ))}
         </div>

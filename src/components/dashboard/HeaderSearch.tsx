@@ -161,8 +161,8 @@ export default function HeaderSearch() {
   let running = 0;
 
   return (
-    <div ref={rootRef} className="relative w-full max-w-[480px]">
-      <label className="flex h-11 w-full items-center gap-2.5 rounded-full bg-[#F2F4F7] px-4 text-[14px] text-[#98A2B3]">
+    <div ref={rootRef} className="relative min-w-0 w-full max-w-[480px]">
+      <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-full bg-[#F2F4F7] px-3 text-[14px] text-[#98A2B3] sm:h-11 sm:gap-2.5 sm:px-4">
         <SearchIcon size={16} className="shrink-0 text-[#667085]" />
         <input
           ref={inputRef}
@@ -170,8 +170,9 @@ export default function HeaderSearch() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => query.trim().length >= 2 && setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search Investments, courses, transactions..."
-          className="min-w-0 flex-1 bg-transparent text-[14px] text-[#101828] outline-none placeholder:text-[#98A2B3]"
+          placeholder="Search..."
+          className="min-w-0 flex-1 truncate bg-transparent text-[14px] text-[#101828] outline-none placeholder:text-[#98A2B3]"
+          aria-label="Search Investments, courses, transactions"
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls="header-search-results"
@@ -179,7 +180,7 @@ export default function HeaderSearch() {
       </label>
 
       {open ? (
-        <div id="header-search-results" role="listbox" className={`absolute left-0 z-50 mt-2.5 w-full min-w-[420px] sm:w-[520px] ${panel}`}>
+        <div id="header-search-results" role="listbox" className={`absolute left-0 z-50 mt-2.5 w-[min(100vw-2rem,520px)] max-w-[calc(100vw-2rem)] sm:w-[520px] ${panel}`}>
           <div className="flex items-center justify-between border-b border-[#EAECF0] px-5 py-3 text-[12px] text-[#667085]">
             <span>
               {results.length} result{results.length === 1 ? "" : "s"} for &apos;{query.trim()}&apos;

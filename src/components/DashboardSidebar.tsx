@@ -46,7 +46,7 @@ export default function DashboardSidebar({
 
   return (
     <aside
-      className={`fixed top-0 left-0 z-50 flex h-full w-[228px] shrink-0 flex-col bg-brand px-4 pb-6 pt-6 text-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 lg:pt-6 ${
+      className={`fixed top-0 left-0 z-50 flex h-full w-[min(228px,85vw)] flex-col bg-brand px-4 pb-6 pt-6 text-white transition-transform duration-300 ease-in-out lg:static lg:w-[228px] lg:shrink-0 lg:translate-x-0 lg:pt-6 ${
         isOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >

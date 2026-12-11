@@ -27,6 +27,7 @@
 html {
   scroll-behavior: smooth;
   scrollbar-width: none;
+  overflow-x: hidden;
 }
 
 html::-webkit-scrollbar,
@@ -40,7 +41,19 @@ body::-webkit-scrollbar,
 body {
   background-color: var(--background);
   color: var(--foreground);
+  overflow-x: hidden;
   scrollbar-width: none;
+}
+
+/* Keep every dashboard route inside the phone viewport */
+.dashboard-page,
+.dashboard-page > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dashboard-page table {
+  max-width: none;
 }
 
 .no-scrollbar {
