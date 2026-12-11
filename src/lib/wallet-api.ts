@@ -1,4 +1,4 @@
-import { apiFetch } from "@/src/lib/auth-api";
+import { apiFetch, notifyUserUpdated, type CurrentUser } from "@/src/lib/auth-api";
 
 export type ApiWallet = {
   walletId?: string;
@@ -31,6 +31,37 @@ export async function fetchWallets() {
 export async function fetchWalletLedger(limit = 50) {
   const payload = await apiFetch<{ entries: ApiLedgerEntry[] }>(`/api/wallets/ledger?limit=${limit}`);
   return payload.data?.entries ?? [];
+}
+
+export async function initializeFlutterwaveFunding(input: { amount: number; currency?: "NGN" }) {
+  const payload = await apiFetch<{
+    reference: string;
+    authorizationUrl: string;
+    amount: number;
+    currency: "NGN";
+    publicKey: string | null;
+  }>("/api/payments/flutterwave/initialize", {
+    method: "POST",
+    body: {
+      amount: input.amount,
+      currency: input.currency || "NGN",
+    },
+  });
+  if (!payload.data?.authorizationUrl) {
+    throw new Error(payload.message || "Could not start Flutterwave payment");
+  }
+  return payload.data;
+}
+
+export async function verifyFlutterwaveFunding(reference: string) {
+  const payload = await apiFetch<{
+    reference: string;
+    status: string;
+    amount: number;
+    currency: "NGN" | "USD";
+    wallets: ApiWallet[];
+  }>(`/api/payments/flutterwave/verify/${encodeURIComponent(reference)}`);
+  return payload.data;
 }
 
 export async function initializePaystackFunding(input: {
@@ -80,7 +111,21 @@ export type MoniepointAccount = {
   accountReference: string;
   displayNumber: string;
   status: string;
+  sandbox?: boolean;
 };
+
+/** Saves BVN + DOB and issues the user's dedicated Moniepoint NGN account. */
+export async function submitIdentity(input: { country: "NG"; bvn: string; dateOfBirth: string }) {
+  const payload = await apiFetch<{ user: CurrentUser; account: MoniepointAccount; created: boolean }>(
+    "/api/users/me/identity",
+    { method: "POST", body: input },
+  );
+  if (!payload.data?.account) {
+    throw new Error(payload.message || "Could not set up your wallet");
+  }
+  if (payload.data.user) notifyUserUpdated(payload.data.user);
+  return payload.data;
+}
 
 export async function fetchMoniepointAccount() {
   const payload = await apiFetch<{ account: MoniepointAccount }>("/api/payments/moniepoint/account");

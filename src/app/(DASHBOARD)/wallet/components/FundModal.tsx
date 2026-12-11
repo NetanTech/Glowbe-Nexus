@@ -7,6 +7,7 @@ import { AuthApiError } from "@/src/lib/auth-api";
 import {
   createMoniepointAccount,
   fetchMoniepointAccount,
+  initializeFlutterwaveFunding,
   initializePaystackFunding,
   type MoniepointAccount,
 } from "@/src/lib/wallet-api";
@@ -198,21 +199,26 @@ export default function FundModal() {
       return;
     }
 
-    // PRD: NGN card funding via Paystack. Credit only after webhook/verify, not on redirect alone.
+    // PRD: NGN card funding via Paystack or Flutterwave. Credit only after webhook/verify.
     if (ccy === "NGN" && (method === "card" || method === "flutterwave")) {
-      if (method === "flutterwave") {
-        setPayError("Flutterwave funding is next. Use Paystack (debit card) for NGN for now.");
-        return;
-      }
       setPayPending(true);
       setPayError("");
       try {
-        const init = await initializePaystackFunding({ amount, currency: "NGN", channel: "card" });
+        const init =
+          method === "flutterwave"
+            ? await initializeFlutterwaveFunding({ amount, currency: "NGN" })
+            : await initializePaystackFunding({ amount, currency: "NGN", channel: "card" });
         setReference(init.reference);
         window.location.href = init.authorizationUrl;
         return;
       } catch (err) {
-        setPayError(err instanceof AuthApiError || err instanceof Error ? err.message : "Could not start Paystack");
+        setPayError(
+          err instanceof AuthApiError || err instanceof Error
+            ? err.message
+            : method === "flutterwave"
+              ? "Could not start Flutterwave"
+              : "Could not start Paystack"
+        );
         setPayPending(false);
         return;
       }
@@ -396,7 +402,7 @@ export default function FundModal() {
           </>
         ) : (
           <div>
-            <Notice tone="danger" icon="warning">
+            <Notice tone="danger" icon="warn">
               {vaError || "Could not load your dedicated Moniepoint account."}
             </Notice>
             <button type="button" onClick={() => setStep("form")} className={`${btnSecondary} mt-4 w-full`}>
@@ -650,7 +656,10 @@ export default function FundModal() {
         <div className="mt-5">
           <DetailsBox>
             <InfoRow label="Reference" value={reference} />
-            <InfoRow label="Sent to" value={`${BANK.bank} · ${BANK.display}`} />
+            <InfoRow
+              label="Sent to"
+              value={vaAccount ? `${vaAccount.bankName} · ${vaAccount.displayNumber}` : "Your Moniepoint account"}
+            />
             <InfoRow label="Started" value={watDateTime(startedAt)} />
             <InfoRow
               label="Status"

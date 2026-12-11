@@ -22,6 +22,9 @@ export type CurrentUser = {
   profile_picture: string | null;
   email_verified: boolean;
   totp_enabled?: boolean;
+  identity_country?: string | null;
+  bvn_last4?: string | null;
+  identity_submitted_at?: string | null;
 };
 
 export type TwoFaStatus = {

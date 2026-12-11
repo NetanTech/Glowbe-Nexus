@@ -10,7 +10,13 @@ import InvestmentsHistory from "./components/InvestmentsHistory";
 import InvestmentsPortfolios from "./components/InvestmentsPortfolios";
 import MaturityReachedModal from "./components/MaturityReachedModal";
 import PortfolioValueChart from "./components/PortfolioValueChart";
-import { placements, type Placement, type PlacementStatus } from "./investments-data";
+import { fetchInvestments } from "@/src/lib/investments-api";
+import {
+  apiInvestmentToPlacement,
+  placements as demoPlacements,
+  type Placement,
+  type PlacementStatus,
+} from "./investments-data";
 
 type Tab = "Overview" | "Analytics" | "Portfolios" | "History";
 type Filter = PlacementStatus | "All";
@@ -230,14 +236,36 @@ export default function InvestmentsScreen() {
   const [range, setRange] = useState<Range>("All");
   const [filter, setFilter] = useState<Filter>("Active");
   const [maturedPlacement, setMaturedPlacement] = useState<Placement | null>(null);
+  const [placements, setPlacements] = useState<Placement[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
-  const isEmpty = placements.length === 0 || searchParams.get("empty") === "1";
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const rows = await fetchInvestments();
+        if (!active) return;
+        if (rows.length > 0) setPlacements(rows.map(apiInvestmentToPlacement));
+        else if (searchParams.get("demo") === "1") setPlacements(demoPlacements);
+        else setPlacements([]);
+      } catch {
+        if (active) setPlacements(searchParams.get("demo") === "1" ? demoPlacements : []);
+      } finally {
+        if (active) setLoaded(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [searchParams]);
+
+  const isEmpty = !loaded || placements.length === 0 || searchParams.get("empty") === "1";
   const forceMatured = searchParams.get("matured") === "1";
 
   const filtered = useMemo(() => {
     if (filter === "All") return placements;
     return placements.filter((p) => p.status === filter);
-  }, [filter]);
+  }, [filter, placements]);
 
   const counts: Record<Filter, number> = {
     Active: placements.filter((p) => p.status === "Active").length,

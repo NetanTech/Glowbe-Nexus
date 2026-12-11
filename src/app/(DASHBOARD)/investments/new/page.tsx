@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Modal, {
@@ -9,6 +9,9 @@ import Modal, {
   btnSecondary,
 } from "../../wallet/components/Modal";
 import { Icon, type IconName } from "../../wallet/components/icons";
+import { AuthApiError, fetchCurrentUser } from "@/src/lib/auth-api";
+import { createInvestment } from "@/src/lib/investments-api";
+import { fetchWallets } from "@/src/lib/wallet-api";
 import { Flag, formatMoney, makeReference, type Currency } from "../../wallet/components/wallet-utils";
 import { savePendingInvestment } from "../investments-data";
 
@@ -143,11 +146,6 @@ const PORTFOLIOS: {
   },
 ];
 
-const WALLETS: Record<Currency, number> = {
-  USD: 36833.28,
-  NGN: 42636948.21,
-};
-
 const MIN_INVEST: Record<Currency, number> = {
   USD: 500,
   NGN: 500_000,
@@ -263,6 +261,8 @@ export default function NewInvestmentPage() {
   const [step, setStep] = useState<Step>(1);
   const [portfolioId, setPortfolioId] = useState<PortfolioId>("balanced");
   const [wallet, setWallet] = useState<Currency>("USD");
+  const [balances, setBalances] = useState<Record<Currency, number>>({ USD: 0, NGN: 0 });
+  const [identityReady, setIdentityReady] = useState(false);
   const [amountText, setAmountText] = useState("10000");
   const [tenure, setTenure] = useState<(typeof TENURES)[number]>(3);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -276,11 +276,40 @@ export default function NewInvestmentPage() {
   const [dob, setDob] = useState("1992-08-14");
   const [consent, setConsent] = useState(true);
   const [verifiedAt, setVerifiedAt] = useState<Date | null>(null);
+  // Read the clock after mount. Next.js cacheComponents forbids current time during prerender.
+  const [now, setNow] = useState<Date | null>(null);
   const [investmentRef, setInvestmentRef] = useState("");
+  const [investPending, setInvestPending] = useState(false);
+  const [investError, setInvestError] = useState("");
   const [acks, setAcks] = useState({ maturity: false, earlyExit: false, terms: false });
 
+  useEffect(() => {
+    setNow(new Date());
+    let active = true;
+    (async () => {
+      try {
+        const [wallets, user] = await Promise.all([fetchWallets(), fetchCurrentUser()]);
+        if (!active) return;
+        const next: Record<Currency, number> = { USD: 0, NGN: 0 };
+        for (const row of wallets) {
+          if (row.currency === "USD" || row.currency === "NGN") next[row.currency] = Number(row.available) || 0;
+        }
+        setBalances(next);
+        if (user?.identity_submitted_at) {
+          setIdentityReady(true);
+          setVerifiedAt(new Date(user.identity_submitted_at));
+        }
+      } catch {
+        // keep zeros; confirm will surface API errors
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const portfolio = PORTFOLIOS.find((p) => p.id === portfolioId) ?? PORTFOLIOS[1];
-  const available = WALLETS[wallet];
+  const available = balances[wallet];
   const minInvest = MIN_INVEST[wallet];
   const principal = parseAmount(amountText);
   const belowMinimum = principal > 0 && principal < minInvest;
@@ -312,17 +341,17 @@ export default function NewInvestmentPage() {
   }, [idDigits]);
 
   const verifiedDecisionLabel = useMemo(() => {
-    const at = verifiedAt ?? new Date();
+    const at = verifiedAt ?? now ?? START;
     return (
       at.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) +
       ", " +
       at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }) +
       " WAT"
     );
-  }, [verifiedAt]);
+  }, [verifiedAt, now]);
 
   const reviewProgress = useMemo(() => {
-    const selfieAt = verifiedAt ?? new Date();
+    const selfieAt = verifiedAt ?? now ?? START;
     const idAt = new Date(selfieAt.getTime() - 2 * 60 * 1000);
     const datePart = idAt.toLocaleDateString("en-GB", {
       day: "2-digit",
@@ -344,10 +373,11 @@ export default function NewInvestmentPage() {
       idLine: `${idType} ending ${ending} · ${datePart}, ${idTime}`,
       selfieLine: `Completed · ${selfieTime}`,
     };
-  }, [verifiedAt, idDigits, idType]);
+  }, [verifiedAt, now, idDigits, idType]);
 
   const delayedProgress = useMemo(() => {
-    const submittedAt = verifiedAt ?? new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const clock = now ?? START;
+    const submittedAt = verifiedAt ?? new Date(clock.getTime() - 3 * 60 * 60 * 1000);
     const submittedLabel =
       submittedAt.toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -362,16 +392,16 @@ export default function NewInvestmentPage() {
       });
     const hoursAgo = Math.max(
       1,
-      Math.round((Date.now() - submittedAt.getTime()) / (1000 * 60 * 60)),
+      Math.round((clock.getTime() - submittedAt.getTime()) / (1000 * 60 * 60)),
     );
     return {
       submittedLabel,
       waitingLine: `Submitted ${hoursAgo} hour${hoursAgo === 1 ? "" : "s"} ago · we're retrying automatically`,
     };
-  }, [verifiedAt]);
+  }, [verifiedAt, now]);
 
   const limitDetails = useMemo(() => {
-    const lastAt = verifiedAt ?? new Date();
+    const lastAt = verifiedAt ?? now ?? START;
     const nextAt = new Date(lastAt);
     nextAt.setDate(nextAt.getDate() + 26);
     const lastLabel = lastAt.toLocaleDateString("en-GB", {
@@ -390,7 +420,7 @@ export default function NewInvestmentPage() {
       nextAttempt: nextLabel,
       caseRef,
     };
-  }, [verifiedAt, investmentRef]);
+  }, [verifiedAt, now, investmentRef]);
 
   function setMax() {
     setAmountText(available.toFixed(2));
@@ -411,9 +441,60 @@ export default function NewInvestmentPage() {
     setAcks((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
+  async function placeInvestment(ref: string) {
+    setInvestPending(true);
+    setInvestError("");
+    try {
+      const result = await createInvestment({
+        portfolioId: portfolio.id,
+        currency: wallet,
+        principal,
+        tenureYears: tenure,
+        reference: ref,
+      });
+      if (result.wallets) {
+        const next = { ...balances };
+        for (const row of result.wallets) {
+          if (row.currency === "USD" || row.currency === "NGN") next[row.currency] = Number(row.available) || 0;
+        }
+        setBalances(next);
+      }
+      const createdRef = result.investment.reference || ref;
+      setInvestmentRef(createdRef);
+      savePendingInvestment({
+        id: createdRef,
+        name: portfolio.name,
+        principal,
+        currency: wallet,
+        tenure,
+        rate: portfolio.rate,
+        projected,
+        startLabel: formatDate(START),
+        maturityLabel,
+      });
+      setReviewOpen(false);
+      setVerifyOpen(false);
+      setVerifyPhase("intro");
+      setSuccessOpen(true);
+    } catch (err) {
+      setInvestError(err instanceof AuthApiError || err instanceof Error ? err.message : "Could not invest");
+    } finally {
+      setInvestPending(false);
+    }
+  }
+
   function confirmInvest() {
-    setInvestmentRef(makeReference("INV"));
+    const ref = investmentRef || makeReference("INV");
+    if (!investmentRef) setInvestmentRef(ref);
+    setInvestError("");
     setReviewOpen(false);
+
+    // Identity already captured at signup → debit wallet immediately.
+    if (identityReady) {
+      void placeInvestment(ref);
+      return;
+    }
+
     setVerifyOpen(true);
     if (verifyAttemptsLeft <= 0) {
       setVerifyPhase("limit");
@@ -470,20 +551,7 @@ export default function NewInvestmentPage() {
   function openSuccess() {
     const ref = investmentRef || makeReference("INV");
     if (!investmentRef) setInvestmentRef(ref);
-    savePendingInvestment({
-      id: ref,
-      name: portfolio.name,
-      principal,
-      currency: wallet,
-      tenure,
-      rate: portfolio.rate,
-      projected,
-      startLabel: formatDate(START),
-      maturityLabel,
-    });
-    setVerifyOpen(false);
-    setVerifyPhase("intro");
-    setSuccessOpen(true);
+    void placeInvestment(ref);
   }
 
   function closeSuccess() {
@@ -699,7 +767,7 @@ export default function NewInvestmentPage() {
                             {c} wallet
                           </span>
                           <span className="block text-[11px] text-[#8B93A1]">
-                            {formatMoney(WALLETS[c], c)} available
+                            {formatMoney(balances[c], c)} available
                           </span>
                         </span>
                       </span>
@@ -1165,17 +1233,18 @@ export default function NewInvestmentPage() {
             </p>
           </div>
 
+          {investError ? <p className="mt-4 text-[13px] text-red-600">{investError}</p> : null}
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <button type="button" onClick={closeReview} className={btnSecondary}>
+            <button type="button" onClick={closeReview} className={btnSecondary} disabled={investPending}>
               Back
             </button>
             <button
               type="button"
-              disabled={!canConfirm}
+              disabled={!canConfirm || investPending}
               onClick={confirmInvest}
               className={btnPrimary}
             >
-              Confirm & invest {formatMoney(principal, wallet)}
+              {investPending ? "Investing..." : `Confirm & invest ${formatMoney(principal, wallet)}`}
             </button>
           </div>
           <p className="mt-2.5 text-center text-[11px] text-[#98A2B3]">
