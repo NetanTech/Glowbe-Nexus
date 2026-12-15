@@ -50,8 +50,8 @@ export default function WalletTransactions() {
           <WalletEmptyIcon />
         </span>
         <p className="mx-auto mt-5 max-w-lg text-[14px] leading-relaxed text-[#667085]">
-          No transactions yet. Fund your wallet by card, bank transfer, USSD, PayPal or your dedicated Moniepoint
-          account. Every deposit, investment and payout will be listed here.
+          No transactions yet. Fund your NGN or USD wallet with Paystack or Flutterwave.
+          Every deposit, investment and payout will be listed here.
         </p>
         <button
           type="button"

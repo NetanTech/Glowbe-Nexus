@@ -33,12 +33,12 @@ export async function fetchWalletLedger(limit = 50) {
   return payload.data?.entries ?? [];
 }
 
-export async function initializeFlutterwaveFunding(input: { amount: number; currency?: "NGN" }) {
+export async function initializeFlutterwaveFunding(input: { amount: number; currency?: "NGN" | "USD" }) {
   const payload = await apiFetch<{
     reference: string;
     authorizationUrl: string;
     amount: number;
-    currency: "NGN";
+    currency: "NGN" | "USD";
     publicKey: string | null;
   }>("/api/payments/flutterwave/initialize", {
     method: "POST",
@@ -67,7 +67,7 @@ export async function verifyFlutterwaveFunding(reference: string) {
 
 export async function initializePaystackFunding(input: {
   amount: number;
-  currency?: "NGN";
+  currency?: "NGN" | "USD";
   channel?: "card" | "bank";
 }) {
   const payload = await apiFetch<{
@@ -75,7 +75,7 @@ export async function initializePaystackFunding(input: {
     authorizationUrl: string;
     accessCode: string;
     amount: number;
-    currency: "NGN";
+    currency: "NGN" | "USD";
     publicKey: string | null;
   }>("/api/payments/paystack/initialize", {
     method: "POST",
@@ -103,44 +103,15 @@ export async function verifyPaystackFunding(reference: string) {
   return payload.data;
 }
 
-export type MoniepointAccount = {
-  provider: "moniepoint";
-  currency: "NGN";
-  bankName: string;
-  bankCode: string | null;
-  accountNumber: string;
-  accountName: string;
-  accountReference: string;
-  displayNumber: string;
-  status: string;
-  sandbox?: boolean;
-};
-
-/** Saves BVN + DOB and issues the user's dedicated Moniepoint NGN account. */
+/** Saves BVN + DOB for identity. Wallets are funded via Paystack/Flutterwave (no per-user VA). */
 export async function submitIdentity(input: { country: "NG"; bvn: string; dateOfBirth: string }) {
-  const payload = await apiFetch<{ user: CurrentUser; account: MoniepointAccount; created: boolean }>(
+  const payload = await apiFetch<{ user: CurrentUser }>(
     "/api/users/me/identity",
     { method: "POST", body: input },
   );
-  if (!payload.data?.account) {
-    throw new Error(payload.message || "Could not set up your wallet");
+  if (!payload.data?.user) {
+    throw new Error(payload.message || "Could not save your identity");
   }
-  if (payload.data.user) notifyUserUpdated(payload.data.user);
-  return payload.data;
-}
-
-export async function fetchMoniepointAccount() {
-  const payload = await apiFetch<{ account: MoniepointAccount }>("/api/payments/moniepoint/account");
-  return payload.data?.account ?? null;
-}
-
-export async function createMoniepointAccount(input: { bvn?: string; nin?: string }) {
-  const payload = await apiFetch<{ account: MoniepointAccount; created: boolean }>(
-    "/api/payments/moniepoint/account",
-    { method: "POST", body: input },
-  );
-  if (!payload.data?.account) {
-    throw new Error(payload.message || "Could not create Moniepoint account");
-  }
+  notifyUserUpdated(payload.data.user);
   return payload.data;
 }
