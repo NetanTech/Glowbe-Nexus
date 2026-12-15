@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthApiError, readAccessToken } from "@/src/lib/auth-api";
+import { AuthApiError, fetchCurrentUser, readAccessToken } from "@/src/lib/auth-api";
 import { purchaseAcademyCourse, type AcademyCourse } from "@/src/lib/academy-api";
 import { fetchWallets } from "@/src/lib/wallet-api";
 
@@ -18,14 +18,23 @@ function formatMoney(amount: number, currency: "NGN" | "USD") {
 type Props = {
   course: AcademyCourse;
   onClose: () => void;
+  isRenewal?: boolean;
 };
 
-export default function CourseCheckoutModal({ course, onClose }: Props) {
+export default function CourseCheckoutModal({ course, onClose, isRenewal = false }: Props) {
   const router = useRouter();
   const [balance, setBalance] = useState<number | null>(null);
+  const [googleEmail, setGoogleEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [doneRef, setDoneRef] = useState("");
+
+  const price =
+    isRenewal && course.renewalPrice != null ? course.renewalPrice : course.price;
+  const priceUsd = course.priceUsd ?? (course.currency === "USD" ? price : price);
+  const priceNgn =
+    course.priceNgn ??
+    (course.currency === "NGN" ? price : Math.round(price * 1452.3 * 100) / 100);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -39,11 +48,12 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
       return;
     }
     let cancelled = false;
-    fetchWallets()
-      .then((wallets) => {
+    Promise.all([fetchWallets(), fetchCurrentUser()])
+      .then(([wallets, user]) => {
         if (cancelled) return;
         const row = wallets.find((w) => w.currency === course.currency);
         setBalance(row?.available ?? 0);
+        if (user?.email) setGoogleEmail(user.email);
       })
       .catch(() => {
         if (!cancelled) setBalance(null);
@@ -54,21 +64,27 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
   }, [course.currency]);
 
   const loggedIn = Boolean(readAccessToken());
-  const shortfall =
-    balance != null && balance < course.price ? course.price - balance : 0;
+  const shortfall = balance != null && balance < price ? price - balance : 0;
 
   async function buy() {
     if (!loggedIn) {
       router.push(`/login?next=${encodeURIComponent("/academy")}`);
       return;
     }
+    if (!googleEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(googleEmail.trim())) {
+      setError("Enter the Google account email you use for YouTube");
+      return;
+    }
     setPending(true);
     setError("");
     try {
-      const result = await purchaseAcademyCourse(course.id);
+      const result = await purchaseAcademyCourse(course.id, {
+        googleEmail: googleEmail.trim(),
+        isRenewal,
+      });
       setDoneRef(result.purchase.reference);
       setBalance(
-        result.wallets.find((w) => w.currency === course.currency)?.available ?? balance,
+        result.wallets.find((w) => w.currency === course.currency)?.available ?? balance
       );
     } catch (err) {
       setError(err instanceof AuthApiError || err instanceof Error ? err.message : "Purchase failed");
@@ -92,9 +108,11 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
       >
         {doneRef ? (
           <>
-            <h2 className="text-[18px] font-semibold text-[#1B2430]">You&apos;re in</h2>
+            <h2 className="text-[18px] font-semibold text-[#1B2430]">Payment received</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[#667085]">
-              {course.title} is now in My Purchases. Reference {doneRef}.
+              Access is pending. Our team will add <strong>{googleEmail}</strong> to the private
+              YouTube videos, then email you the playlist links. Track status in My courses.
+              Reference {doneRef}.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-3">
               <button
@@ -105,10 +123,10 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
                 Close
               </button>
               <Link
-                href="/purchases"
+                href="/my-courses"
                 className="inline-flex items-center justify-center rounded-lg bg-[#23406A] px-4 py-2.5 text-[13px] font-medium text-white"
               >
-                View purchase
+                My courses
               </Link>
             </div>
           </>
@@ -116,30 +134,68 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
           <>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-[#8B93A1]">{course.badge}</p>
-                <h2 className="mt-1 text-[18px] font-semibold text-[#1B2430]">{course.title}</h2>
-                <p className="mt-1 text-[12px] text-[#667085]">{course.plan} · {course.level}</p>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[#8B93A1]">
+                  {course.badge}
+                </p>
+                <h2 className="mt-1 text-[18px] font-semibold text-[#1B2430]">
+                  {isRenewal ? `Renew ${course.title}` : course.title}
+                </h2>
+                <p className="mt-1 text-[12px] text-[#667085]">
+                  {course.plan} · {course.level}
+                </p>
               </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-[#667085] hover:bg-[#F2F4F7]">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="rounded-lg p-1 text-[#667085] hover:bg-[#F2F4F7]"
+              >
                 ✕
               </button>
             </div>
 
             <div className="mt-5 rounded-xl bg-[#F8F9FB] px-4 py-3">
               <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#667085]">Price</span>
-                <span className="font-semibold text-[#1B2430]">{formatMoney(course.price, course.currency)}</span>
+                <span className="text-[#667085]">{isRenewal ? "Renewal price" : "Price"}</span>
+                <span className="text-right font-semibold text-[#1B2430]">
+                  {formatMoney(priceUsd, "USD")}
+                  <span className="mt-0.5 block text-[11px] font-medium text-[#667085]">
+                    ≈ {formatMoney(priceNgn, "NGN")}
+                  </span>
+                </span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[13px]">
                 <span className="text-[#667085]">{course.currency} wallet</span>
                 <span className="font-medium text-[#1B2430]">
-                  {balance == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(balance, course.currency)}
+                  {balance == null
+                    ? loggedIn
+                      ? "…"
+                      : "Sign in to see"
+                    : formatMoney(balance, course.currency)}
                 </span>
               </div>
             </div>
 
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[13px] font-medium text-[#1B2430]">
+                Google email for course access
+              </span>
+              <input
+                type="email"
+                value={googleEmail}
+                onChange={(e) => setGoogleEmail(e.target.value)}
+                placeholder="you@gmail.com"
+                className="w-full rounded-xl border border-[#E7EAF0] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#23406A]"
+              />
+              <span className="mt-1.5 block text-[12px] leading-relaxed text-[#667085]">
+                Must be the Google account you sign in to YouTube with. We invite that email to
+                private course videos.
+              </span>
+            </label>
+
             <p className="mt-3 text-[12px] leading-relaxed text-[#667085]">
-              Paid from your {course.currency} wallet only. No auto-conversion from the other wallet.
+              Paid from your {course.currency} wallet only. A higher course unlocks every lower
+              course for the same access period.
             </p>
 
             {error ? <p className="mt-3 text-[12px] text-[#DC2626]">{error}</p> : null}
@@ -163,7 +219,7 @@ export default function CourseCheckoutModal({ course, onClose }: Props) {
                   ? "Sign in to buy"
                   : pending
                     ? "Purchasing…"
-                    : `Pay ${formatMoney(course.price, course.currency)} from wallet`}
+                    : `Buy with wallet · ${formatMoney(price, course.currency)}`}
               </button>
             </div>
           </>

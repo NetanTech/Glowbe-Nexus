@@ -71,18 +71,31 @@ const FALLBACK: AcademyCourse[] = [
 export default function OurCourses() {
   const [courses, setCourses] = useState<AcademyCourse[]>(FALLBACK);
   const [checkout, setCheckout] = useState<AcademyCourse | null>(null);
+  const [renewal, setRenewal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     fetchAcademyCourses()
-      .then((rows) => {
-        if (!cancelled && rows.length) setCourses(rows);
+      .then((data) => {
+        if (!cancelled && data.courses.length) setCourses(data.courses);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const renewId = params.get("renew");
+    if (!renewId) return;
+    const match = courses.find((c) => c.id === renewId);
+    if (match) {
+      setRenewal(true);
+      setCheckout(match);
+    }
+  }, [courses]);
 
   return (
     <section
@@ -133,13 +146,18 @@ export default function OurCourses() {
                   {course.description}
                 </p>
                 <p className="my-4 border-t border-line pt-4 text-[14px] font-semibold text-foreground">
-                  {formatMoney(course.price, course.currency)}
-                  <span className="ml-2 text-[12px] font-medium text-muted">{course.plan}</span>
+                  {formatMoney(course.priceUsd ?? course.price, "USD")}
+                  <span className="ml-2 text-[12px] font-medium text-muted">
+                    ≈ {formatMoney(course.priceNgn ?? course.price, "NGN")} · {course.plan}
+                  </span>
                 </p>
                 <div className="mt-auto grid gap-2">
                   <button
                     type="button"
-                    onClick={() => setCheckout(course)}
+                    onClick={() => {
+                      setRenewal(false);
+                      setCheckout(course);
+                    }}
                     className="btn-primary inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold"
                   >
                     Buy with wallet
@@ -158,7 +176,16 @@ export default function OurCourses() {
         </div>
       </div>
 
-      {checkout ? <CourseCheckoutModal course={checkout} onClose={() => setCheckout(null)} /> : null}
+      {checkout ? (
+        <CourseCheckoutModal
+          course={checkout}
+          isRenewal={renewal}
+          onClose={() => {
+            setCheckout(null);
+            setRenewal(false);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

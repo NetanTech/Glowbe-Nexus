@@ -6,11 +6,17 @@ import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon, GoogleIcon } from "../../components/AuthIcons";
 import { authRequest, saveDevOtp } from "@/src/lib/auth-api";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3003";
+
 export default function SignupForm() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+
+  function startGoogle() {
+    window.location.href = `${API_URL}/api/auth/google?next=${encodeURIComponent("/verify-identity")}`;
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,6 +49,7 @@ export default function SignupForm() {
 
       <button
         type="button"
+        onClick={startGoogle}
         className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F3F4F6] px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-[#EBECEF]"
       >
         <GoogleIcon />

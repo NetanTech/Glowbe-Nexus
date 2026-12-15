@@ -9,7 +9,9 @@ export default function LoginPage() {
       <Suspense fallback={null}>
         <ResetNotice />
       </Suspense>
-      <LoginForm />
+      <Suspense fallback={<div className="text-sm text-muted">Loading...</div>}>
+        <LoginForm />
+      </Suspense>
     </AuthLayout>
   );
 }

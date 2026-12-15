@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     q: "How do I access a course after purchase?",
-    a: "After purchase, your course appears in My Purchases on your dashboard so you can start learning right away from your account.",
+    a: "At checkout you give the Google account email you use for YouTube. After you pay with your wallet, access is pending while our team invites that email to each private course video in YouTube Studio. When they mark access as granted, we email you the playlist links and My courses shows each course as ready. Sign in to YouTube with that exact Google account to watch. Private videos cannot be embedded on this site. When 180-day access is about to end, we email a discounted renewal offer; after expiry, renew from My courses or Academy to start the same access process again.",
   },
 ];
 

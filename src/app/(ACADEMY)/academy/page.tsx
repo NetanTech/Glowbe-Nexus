@@ -4,6 +4,7 @@ import Faq from "@/src/components/Faq";
 import Hero from "./components/Hero";
 import Mentorship from "./components/Mentorship";
 import OurCourses from "./components/OurCourses";
+import PreviewVideos from "./components/PreviewVideos";
 import WhyChooseUs from "./components/WhyChooseUs";
 
 export default function AcademyPage() {
@@ -15,6 +16,7 @@ export default function AcademyPage() {
           <div className="bg-white">
             <Hero />
             <WhyChooseUs />
+            <PreviewVideos />
           </div>
           <div className="bg-black">
             <OurCourses />

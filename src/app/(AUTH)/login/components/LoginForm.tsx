@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { EyeIcon, EyeOffIcon, GoogleIcon } from "../../components/AuthIcons";
 import {
   AuthApiError,
@@ -12,14 +12,36 @@ import {
   verifyTwoFaLogin,
 } from "@/src/lib/auth-api";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3003";
+
 export default function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [pre2faToken, setPre2faToken] = useState<string | null>(null);
   const [twoFaEmail, setTwoFaEmail] = useState("");
   const [twoFaCode, setTwoFaCode] = useState("");
+
+  useEffect(() => {
+    const googleError = searchParams.get("error");
+    if (googleError) setError(googleError);
+
+    if (searchParams.get("google2fa") === "1") {
+      const token = searchParams.get("pre2faToken");
+      const email = searchParams.get("email") || "";
+      if (token) {
+        setPre2faToken(token);
+        setTwoFaEmail(email);
+        setTwoFaCode("");
+      }
+    }
+  }, [searchParams]);
+
+  function startGoogle() {
+    window.location.href = `${API_URL}/api/auth/google?next=${encodeURIComponent("/dashboard")}`;
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -152,6 +174,7 @@ export default function LoginForm() {
 
       <button
         type="button"
+        onClick={startGoogle}
         className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F3F4F6] px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-[#EBECEF]"
       >
         <GoogleIcon />
