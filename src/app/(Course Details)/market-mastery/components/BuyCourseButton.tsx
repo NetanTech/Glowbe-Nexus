@@ -29,7 +29,7 @@ export default function BuyCourseButton() {
     let cancelled = false;
     fetchAcademyCourse("market-mastery")
       .then((row) => {
-        if (!cancelled) setCourse(row);
+        if (!cancelled) setCourse(row.course);
       })
       .catch(() => undefined);
     return () => {
