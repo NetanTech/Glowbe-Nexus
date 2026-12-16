@@ -209,10 +209,21 @@ export async function fetchTwoFaStatus() {
   return payload.data ?? { enabled: false, enabledAt: null, backupCodesRemaining: 0 };
 }
 
+/** Dedupes Strict Mode double-mounts so both callers share one /setup response. */
+let inflightTwoFaSetup: Promise<TwoFaSetup> | null = null;
+
 export async function startTwoFaSetup() {
-  const payload = await apiFetch<TwoFaSetup>("/api/auth/2fa/setup", { method: "POST", body: {} });
-  if (!payload.data) throw new AuthApiError(500, { success: false, message: "Could not start 2FA setup" });
-  return payload.data;
+  if (inflightTwoFaSetup) return inflightTwoFaSetup;
+  inflightTwoFaSetup = (async () => {
+    const payload = await apiFetch<TwoFaSetup>("/api/auth/2fa/setup", { method: "POST", body: {} });
+    if (!payload.data?.qrDataUrl || !payload.data.manualKey) {
+      throw new AuthApiError(500, { success: false, message: "Could not start 2FA setup" });
+    }
+    return payload.data;
+  })().finally(() => {
+    inflightTwoFaSetup = null;
+  });
+  return inflightTwoFaSetup;
 }
 
 export async function confirmTwoFaSetup(code: string) {

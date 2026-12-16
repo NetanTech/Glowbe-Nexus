@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AuthApiError,
   confirmTwoFaSetup,
@@ -21,12 +21,20 @@ export default function Setup2faModal({ onClose, onEnabled }: Props) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const confirming = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError("");
     startTwoFaSetup()
       .then((data) => {
-        if (!cancelled) setSetup(data);
+        if (cancelled) return;
+        if (!data?.qrDataUrl || !data?.manualKey) {
+          setError("Setup response was incomplete. Close and try again.");
+          return;
+        }
+        setSetup(data);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -41,19 +49,31 @@ export default function Setup2faModal({ onClose, onEnabled }: Props) {
     };
   }, []);
 
-  async function confirm() {
-    if (code.length < 6 || pending) return;
+  const digits = code.replace(/\D/g, "").slice(0, 6);
+
+  async function confirm(nextDigits = digits) {
+    if (nextDigits.length < 6 || confirming.current) return;
+    confirming.current = true;
     setPending(true);
     setError("");
     try {
-      const result = await confirmTwoFaSetup(code);
+      const result = await confirmTwoFaSetup(nextDigits);
       onEnabled(result.data?.backupCodes ?? []);
     } catch (err) {
       setError(err instanceof AuthApiError ? err.message : "Could not verify that code");
+      setCode("");
     } finally {
+      confirming.current = false;
       setPending(false);
     }
   }
+
+  useEffect(() => {
+    if (digits.length === 6 && !pending && !confirming.current) {
+      void confirm(digits);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-submit only when digits complete
+  }, [digits]);
 
   function copyKey() {
     if (!setup?.manualKey) return;
@@ -96,12 +116,18 @@ export default function Setup2faModal({ onClose, onEnabled }: Props) {
             invalid={!!error}
           />
           {error ? <FieldError>{error}</FieldError> : null}
+          {pending ? <p className="mt-2 text-[12px] text-[#667085]">Verifying…</p> : null}
 
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <button type="button" onClick={onClose} className={btnSecondary}>
+            <button type="button" onClick={onClose} className={btnSecondary} disabled={pending}>
               Cancel
             </button>
-            <button type="button" disabled={code.length < 6 || pending} onClick={confirm} className={btnPrimary}>
+            <button
+              type="button"
+              disabled={digits.length < 6 || pending}
+              onClick={() => void confirm()}
+              className={btnPrimary}
+            >
               {pending ? "Verifying…" : "Turn on 2FA"}
             </button>
           </div>

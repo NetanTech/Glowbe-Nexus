@@ -161,19 +161,21 @@ export function OtpInput({
     refs.current[0]?.focus();
   }, []);
 
+  const digits = value.replace(/\D/g, "").slice(0, length);
+
   function setAt(index: number, digit: string) {
-    const chars = value.padEnd(length, " ").split("");
+    const chars = digits.padEnd(length, " ").split("");
     chars[index] = digit || " ";
-    onChange(chars.join("").replace(/\s+$/, ""));
+    onChange(chars.join("").replace(/\D/g, "").slice(0, length));
   }
 
   return (
     <div className="flex gap-2" onPaste={(e) => {
-      const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, length);
-      if (!digits) return;
+      const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, length);
+      if (!pasted) return;
       e.preventDefault();
-      onChange(digits);
-      refs.current[Math.min(digits.length, length - 1)]?.focus();
+      onChange(pasted);
+      refs.current[Math.min(pasted.length, length - 1)]?.focus();
     }}>
       {Array.from({ length }, (_, i) => (
         <input
@@ -181,7 +183,7 @@ export function OtpInput({
           ref={(el) => {
             refs.current[i] = el;
           }}
-          value={value[i]?.trim() ?? ""}
+          value={digits[i] ?? ""}
           inputMode="numeric"
           autoComplete={i === 0 ? "one-time-code" : "off"}
           maxLength={1}
@@ -192,10 +194,10 @@ export function OtpInput({
             if (d) refs.current[i + 1]?.focus();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Backspace" && !value[i]?.trim()) refs.current[i - 1]?.focus();
+            if (e.key === "Backspace" && !digits[i] && i > 0) refs.current[i - 1]?.focus();
           }}
           className={`h-12 w-full min-w-0 rounded-lg border text-center text-[16px] font-medium text-[#1B2430] outline-none transition-colors focus:border-[#23406A] focus:bg-white ${
-            invalid ? "border-[#F04438] bg-[#FEF1F1]" : value[i]?.trim() ? "border-[#23406A] bg-white" : "border-[#E7EAF0] bg-[#F2F4F7]"
+            invalid ? "border-[#F04438] bg-[#FEF1F1]" : digits[i] ? "border-[#23406A] bg-white" : "border-[#E7EAF0] bg-[#F2F4F7]"
           }`}
         />
       ))}
