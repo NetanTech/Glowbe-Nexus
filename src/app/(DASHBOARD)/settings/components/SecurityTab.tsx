@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchTwoFaStatus } from "@/src/lib/auth-api";
+import {
+  fetchSessions,
+  fetchTwoFaStatus,
+  revokeOtherSessions,
+  revokeSession,
+  type AuthSession,
+} from "@/src/lib/auth-api";
 import { SetIcon, type SetIconName } from "./icons";
 import { IconBadge, Section, btnSmall } from "./ui";
 import ChangePasswordModal from "./ChangePasswordModal";
 import BackupCodesModal from "./BackupCodesModal";
 import Setup2faModal from "./Setup2faModal";
 import Disable2faModal from "./Disable2faModal";
-
-type Session = { id: string; device: string; icon: SetIconName; place: string; ip: string; seen: string; current?: boolean };
-
-const INITIAL_SESSIONS: Session[] = [
-  { id: "s1", device: "Chrome on Windows", icon: "monitor", place: "Lagos, Nigeria", ip: "102.89.34.17", seen: "Active now", current: true },
-  { id: "s2", device: "Safari on iPhone 15", icon: "device", place: "Lagos, Nigeria", ip: "105.112.8.204", seen: "2 hours ago" },
-  { id: "s3", device: "Chrome on macOS", icon: "monitor", place: "Abuja, Nigeria", ip: "197.210.54.9", seen: "3 days ago" },
-];
 
 function Row({
   icon,
@@ -75,7 +73,8 @@ export default function SecurityTab() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [disableOpen, setDisableOpen] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState("14 Aug 2026");
-  const [sessions, setSessions] = useState(INITIAL_SESSIONS);
+  const [sessions, setSessions] = useState<AuthSession[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [enabledAt, setEnabledAt] = useState<string | null>(null);
@@ -95,6 +94,14 @@ export default function SecurityTab() {
       .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setStatusLoading(false);
+      });
+    fetchSessions()
+      .then((rows) => {
+        if (!cancelled) setSessions(rows);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setSessionsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -197,34 +204,58 @@ export default function SecurityTab() {
 
         <Section
           title="Active sessions"
-          description="Devices currently signed in. You're signed out automatically after 30 minutes of inactivity."
+          description="Devices currently signed in. Signing one out blocks that browser on its next request."
         >
-          <div className="divide-y divide-[#F2F4F7] rounded-xl border border-[#ECEEF2]">
-            {sessions.map((s) => (
-              <Row
-                key={s.id}
-                icon={s.icon}
-                title={s.device}
-                tag={s.current ? tag("This device", "green") : undefined}
-                detail={`${s.place} · ${s.ip} · ${s.seen}`}
-                action={
-                  s.current ? undefined : (
-                    <button
-                      type="button"
-                      onClick={() => setSessions((list) => list.filter((x) => x.id !== s.id))}
-                      className="shrink-0 text-[12px] font-medium text-[#DC2626] hover:underline"
-                    >
-                      Sign out
-                    </button>
-                  )
-                }
-              />
-            ))}
-          </div>
+          {sessionsLoading ? (
+            <div className="h-24 animate-pulse rounded-xl bg-[#F8F9FB]" />
+          ) : sessions.length === 0 ? (
+            <p className="rounded-xl bg-[#F8F9FB] px-4 py-3 text-[12px] text-[#667085]">
+              No tracked sessions yet. Sign out and sign in again so this device is recorded.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F2F4F7] rounded-xl border border-[#ECEEF2]">
+              {sessions.map((s) => (
+                <Row
+                  key={s.id}
+                  icon={s.phone ? "device" : "monitor"}
+                  title={s.device}
+                  tag={s.current ? tag("This device", "green") : undefined}
+                  detail={`${s.ip} · ${s.seen}`}
+                  action={
+                    s.current ? undefined : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await revokeSession(s.id);
+                            setSessions((list) => list.filter((x) => x.id !== s.id));
+                            flash("Signed out that device.");
+                          } catch (err) {
+                            flash(err instanceof Error ? err.message : "Could not sign out that session");
+                          }
+                        }}
+                        className="shrink-0 text-[12px] font-medium text-[#DC2626] hover:underline"
+                      >
+                        Sign out
+                      </button>
+                    )
+                  }
+                />
+              ))}
+            </div>
+          )}
           {sessions.length > 1 && (
             <button
               type="button"
-              onClick={() => setSessions((list) => list.filter((x) => x.current))}
+              onClick={async () => {
+                try {
+                  await revokeOtherSessions();
+                  setSessions((list) => list.filter((x) => x.current));
+                  flash("Signed out of other sessions.");
+                } catch (err) {
+                  flash(err instanceof Error ? err.message : "Could not sign out other sessions");
+                }
+              }}
               className={`mt-3 inline-flex items-center gap-2 ${btnSmall}`}
             >
               <SetIcon name="logout" size={15} />
@@ -247,7 +278,7 @@ export default function SecurityTab() {
           onChanged={() => {
             setPasswordOpen(false);
             setPasswordChanged("just now");
-            setSessions((list) => list.filter((x) => x.current));
+            void fetchSessions().then(setSessions).catch(() => undefined);
             flash("Password updated. You've been signed out on your other devices.");
           }}
         />

@@ -204,6 +204,29 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return payload;
 }
 
+export type AuthSession = {
+  id: string;
+  device: string;
+  ip: string;
+  seen: string;
+  current: boolean;
+  phone: boolean;
+  createdAt: string;
+};
+
+export async function fetchSessions() {
+  const payload = await apiFetch<{ sessions: AuthSession[] }>("/api/auth/sessions");
+  return payload.data?.sessions ?? [];
+}
+
+export async function revokeSession(sessionId: string) {
+  return apiFetch<undefined>(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+}
+
+export async function revokeOtherSessions() {
+  return apiFetch<undefined>("/api/auth/sessions/revoke-others", { method: "POST", body: {} });
+}
+
 export async function fetchTwoFaStatus() {
   const payload = await apiFetch<TwoFaStatus>("/api/auth/2fa/status");
   return payload.data ?? { enabled: false, enabledAt: null, backupCodesRemaining: 0 };
