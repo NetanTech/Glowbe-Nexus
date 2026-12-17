@@ -4,85 +4,40 @@ export type AppNotification = {
   id: string;
   title: string;
   body: string;
-  time: string;
-  group: "Today" | "Yesterday" | "Earlier";
+  createdAt: string;
   category: NotifCategory;
   unread: boolean;
   icon: "calendar" | "deposit" | "withdraw" | "link" | "monitor" | "chart" | "chat";
+  href: string | null;
 };
 
-export const NOTIFICATIONS: AppNotification[] = [
-  {
-    id: "1",
-    title: "Maturity in 7 days",
-    body: "Conservative Growth (INV-26033) matures on 02 Mar 2027. $5,950.00 will be released to your USD wallet.",
-    time: "2m ago",
-    group: "Today",
-    category: "Investments",
-    unread: true,
-    icon: "calendar",
-  },
-  {
-    id: "2",
-    title: "Deposit confirmed",
-    body: "$2,500.00 was added to your USD wallet. Ref DEP-8F3K21Q7.",
-    time: "1h ago",
-    group: "Today",
-    category: "Wallet",
-    unread: true,
-    icon: "deposit",
-  },
-  {
-    id: "3",
-    title: "Withdrawal under review",
-    body: "We're reviewing your $1,500.00 withdrawal to Chase **** 6620.",
-    time: "1h ago",
-    group: "Today",
-    category: "Wallet",
-    unread: true,
-    icon: "withdraw",
-  },
-  {
-    id: "4",
-    title: "Your course link is ready",
-    body: "Market Mastery: open your Google Drive folder from My Purchases.",
-    time: "Yesterday",
-    group: "Yesterday",
-    category: "Purchases",
-    unread: false,
-    icon: "link",
-  },
-  {
-    id: "5",
-    title: "New sign-in to your account",
-    body: "Chrome on Windows · Lagos, Nigeria. Not you? Secure your account.",
-    time: "Yesterday",
-    group: "Yesterday",
-    category: "Security",
-    unread: false,
-    icon: "monitor",
-  },
-  {
-    id: "6",
-    title: "Daily growth summary",
-    body: "Your investments grew by $15.94 today.",
-    time: "Yesterday",
-    group: "Yesterday",
-    category: "Investments",
-    unread: false,
-    icon: "chart",
-  },
-  {
-    id: "7",
-    title: "Support replied to TCK-10482",
-    body: "Amaka O: \"I can see request WDR-55K90T2A...\"",
-    time: "2 days ago",
-    group: "Earlier",
-    category: "Support",
-    unread: false,
-    icon: "chat",
-  },
-];
+export type NotifGroup = "Today" | "Yesterday" | "Earlier";
+
+export function notificationTime(iso: string) {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return "Yesterday";
+  return `${days}d ago`;
+}
+
+export function notificationGroup(iso: string): NotifGroup {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const day = fmt.format(new Date(iso));
+  const today = fmt.format(new Date());
+  const yesterday = fmt.format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+  if (day === today) return "Today";
+  if (day === yesterday) return "Yesterday";
+  return "Earlier";
+}
 
 export function NotifIcon({ name }: { name: AppNotification["icon"] }) {
   const common = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", "aria-hidden": true as const };

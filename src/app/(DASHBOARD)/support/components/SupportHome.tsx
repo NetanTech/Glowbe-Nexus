@@ -36,7 +36,8 @@ const linkBtn = "inline-flex items-center gap-1.5 text-[12px] font-medium text-[
 
 export default function SupportHome() {
   const router = useRouter();
-  const { tickets, createTicket } = useSupport();
+  const { tickets, loading, createTicket } = useSupport();
+  const [ticketError, setTicketError] = useState("");
   const [filter, setFilter] = useState<TicketFilter>("Open");
   const [openFaq, setOpenFaq] = useState(0);
   const [faqQuery, setFaqQuery] = useState("");
@@ -141,7 +142,9 @@ export default function SupportHome() {
             </div>
           </div>
 
-          {tickets.length === 0 ? (
+          {loading ? (
+            <p className="py-10 text-center text-[13px] text-[#667085]">Loading tickets…</p>
+          ) : tickets.length === 0 ? (
             <div className="flex flex-col items-center rounded-xl border border-[#ECEEF2] bg-white px-6 py-12 text-center sm:px-10">
               <div className="flex min-h-[66px] w-full max-w-[170px] items-center justify-center" aria-hidden>
                 <SupportEmptyIcon className="h-[66px] w-[170px] shrink-0" />
@@ -265,13 +268,20 @@ export default function SupportHome() {
         </section>
       </div>
 
+      {ticketError ? <p className="text-[13px] text-red-600">{ticketError}</p> : null}
       {modalOpen && (
         <NewTicketModal
           onClose={() => setModalOpen(false)}
           onSubmit={(input) => {
-            const id = createTicket(input);
-            setModalOpen(false);
-            router.push(`/support/${id}`);
+            setTicketError("");
+            void createTicket(input)
+              .then((id) => {
+                setModalOpen(false);
+                router.push(`/support/${id}`);
+              })
+              .catch((err) => {
+                setTicketError(err instanceof Error ? err.message : "Could not open the ticket");
+              });
           }}
         />
       )}

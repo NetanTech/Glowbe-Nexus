@@ -1,16 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/src/lib/notifications-api";
 import { BellsIcon } from "../../../public/svgs/svg";
-import { NOTIFICATIONS, NotifIcon, type AppNotification } from "./notifications-data";
+import { notificationTime, NotifIcon, type AppNotification } from "./notifications-data";
 import { panel } from "./ui";
 
 export default function NotificationsPanel() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<AppNotification[]>(NOTIFICATIONS);
+  const [items, setItems] = useState<AppNotification[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const unread = items.filter((n) => n.unread).length;
+
+  const load = useCallback(() => {
+    fetchNotifications()
+      .then(setItems)
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const id = window.setInterval(load, 30000);
+    return () => window.clearInterval(id);
+  }, [load]);
 
   useEffect(() => {
     if (!open) return;
@@ -30,10 +49,16 @@ export default function NotificationsPanel() {
 
   function markAllRead() {
     setItems((list) => list.map((n) => ({ ...n, unread: false })));
+    void markAllNotificationsRead().catch(() => load());
   }
 
-  function markOne(id: string) {
-    setItems((list) => list.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+  function openOne(item: AppNotification) {
+    setItems((list) => list.map((n) => (n.id === item.id ? { ...n, unread: false } : n)));
+    void markNotificationRead(item.id).catch(() => load());
+    if (item.href) {
+      setOpen(false);
+      router.push(item.href);
+    }
   }
 
   return (
@@ -73,11 +98,14 @@ export default function NotificationsPanel() {
           </div>
 
           <ul className="max-h-[440px] overflow-y-auto">
+            {items.length === 0 ? (
+              <li className="px-5 py-8 text-center text-[13px] text-[#667085]">No notifications yet.</li>
+            ) : null}
             {items.slice(0, 5).map((n) => (
               <li key={n.id}>
                 <button
                   type="button"
-                  onClick={() => markOne(n.id)}
+                  onClick={() => openOne(n)}
                   className={`flex w-full gap-3.5 border-b border-[#EAECF0] px-5 py-4 text-left transition-colors last:border-b-0 hover:bg-[#F9FAFB] ${
                     n.unread ? "bg-[#F0F4FA]" : "bg-white"
                   }`}
@@ -88,7 +116,7 @@ export default function NotificationsPanel() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-[14px] font-semibold leading-5 text-[#101828]">{n.title}</span>
-                      <span className="shrink-0 pt-0.5 text-[12px] text-[#98A2B3]">{n.time}</span>
+                      <span className="shrink-0 pt-0.5 text-[12px] text-[#98A2B3]">{notificationTime(n.createdAt)}</span>
                     </span>
                     <span className="mt-1.5 block text-[13px] leading-5 text-[#667085]">{n.body}</span>
                   </span>

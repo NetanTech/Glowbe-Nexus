@@ -36,6 +36,8 @@ export type Purchase = {
   linkDeliveredAt?: string;
   expiringInDays?: number;
   renewal?: string;
+  productId?: string;
+  playlists?: { title: string; url: string }[];
 };
 
 export type BillingEntry = { date: string; status: "Paid" | "Failed" };

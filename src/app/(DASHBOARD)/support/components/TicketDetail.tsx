@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { fetchCurrentUser } from "@/src/lib/auth-api";
 import { SIcon } from "./icons";
 import { useSupport } from "./SupportContext";
 import {
@@ -34,7 +35,7 @@ function AttachmentChip({ file }: { file: Attachment }) {
   );
 }
 
-function Message({ msg }: { msg: TicketMessage }) {
+function Message({ msg, userInitials }: { msg: TicketMessage; userInitials: string }) {
   if (msg.author === "system") {
     return (
       <div className="flex items-center gap-3 py-1 text-[11px] text-[#8B93A1]">
@@ -55,7 +56,7 @@ function Message({ msg }: { msg: TicketMessage }) {
           isUser ? "bg-[#23406A] text-white" : "bg-[#E7F6EC] text-[#16A34A]"
         }`}
       >
-        {isUser ? "IA" : initials(msg.name ?? "Support")}
+        {isUser ? userInitials : initials(msg.name ?? "Support")}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -75,8 +76,9 @@ function Message({ msg }: { msg: TicketMessage }) {
 }
 
 export default function TicketDetail({ ticketId }: { ticketId: string }) {
-  const { tickets, reply, resolve, reopen, markRead } = useSupport();
+  const { tickets, loading, reply, resolve, reopen, markRead } = useSupport();
   const ticket = tickets.find((t) => t.id === ticketId);
+  const [userInitials, setUserInitials] = useState("YO");
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState<(Attachment & { error: string | null }) | null>(null);
   const [replyError, setReplyError] = useState("");
@@ -89,8 +91,22 @@ export default function TicketDetail({ ticketId }: { ticketId: string }) {
   }, [ticket?.id, ticket?.unread, markRead]);
 
   useEffect(() => {
+    let cancelled = false;
+    fetchCurrentUser().then((user) => {
+      if (!cancelled && user?.name) setUserInitials(initials(user.name));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [messageCount]);
+
+  if (loading && !ticket) {
+    return <p className="py-10 text-[13px] text-[#667085]">Loading ticket…</p>;
+  }
 
   if (!ticket) {
     return (
@@ -108,7 +124,15 @@ export default function TicketDetail({ ticketId }: { ticketId: string }) {
   }
 
   const resolved = ticket.status === "Resolved";
-  const related = RELATED_TRANSACTIONS.find((t) => t.id === ticket.relatedTxId);
+  const related = ticket.relatedTxId
+    ? RELATED_TRANSACTIONS.find((t) => t.id === ticket.relatedTxId) || {
+        id: ticket.relatedTxId,
+        kind: "Wallet activity",
+        amount: "",
+        status: "Linked",
+        href: "/wallet",
+      }
+    : undefined;
   const lastResolve = [...ticket.messages].reverse().find((m) => m.author === "system" && m.body.startsWith("Marked as resolved"));
   const resolver = lastResolve?.body.replace("Marked as resolved by ", "");
 
@@ -117,7 +141,9 @@ export default function TicketDetail({ ticketId }: { ticketId: string }) {
     if (!ticket) return;
     if (!draft.trim()) return setReplyError("Write a message before sending.");
     if (file?.error) return setReplyError(file.error);
-    reply(ticket.id, draft.trim(), file ? { name: file.name, size: file.size } : undefined);
+    void reply(ticket.id, draft.trim(), file ? { name: file.name, size: file.size } : undefined).catch((err) => {
+      setReplyError(err instanceof Error ? err.message : "Could not send the reply");
+    });
     setDraft("");
     setFile(null);
     setReplyError("");
@@ -186,7 +212,7 @@ export default function TicketDetail({ ticketId }: { ticketId: string }) {
         <section className="overflow-hidden rounded-xl border border-[#ECEEF2] bg-white">
           <div className="max-h-[60vh] space-y-6 overflow-y-auto p-5 sm:p-6">
             {ticket.messages.map((m) => (
-              <Message key={m.id} msg={m} />
+              <Message key={m.id} msg={m} userInitials={userInitials} />
             ))}
             <div ref={endRef} />
           </div>
@@ -305,7 +331,7 @@ export default function TicketDetail({ ticketId }: { ticketId: string }) {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[13px] font-medium text-[#1B2430]">
-                      {related.kind} · {related.amount}
+                      {related.amount ? `${related.kind} · ${related.amount}` : related.kind}
                     </span>
                     <span className="block truncate text-[11px] text-[#8B93A1]">
                       {related.id} · {related.status}

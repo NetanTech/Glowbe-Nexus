@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { fetchWalletLedger } from "@/src/lib/wallet-api";
 import { SIcon } from "./icons";
 import {
   CATEGORIES,
-  RELATED_TRANSACTIONS,
   fileError,
   formatBytes,
   type Attachment,
@@ -25,6 +25,7 @@ export default function NewTicketModal({
   const [subject, setSubject] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [relatedTxId, setRelatedTxId] = useState("");
+  const [relatedOptions, setRelatedOptions] = useState<{ id: string; label: string }[]>([]);
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -39,6 +40,29 @@ export default function NewTicketModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchWalletLedger(30)
+      .then((entries) => {
+        if (cancelled) return;
+        const seen = new Set<string>();
+        setRelatedOptions(
+          entries.flatMap((entry) => {
+            if (!entry.reference || seen.has(entry.reference)) return [];
+            seen.add(entry.reference);
+            const amount = Number(entry.amount).toLocaleString(undefined, { maximumFractionDigits: 2 });
+            return [{ id: entry.reference, label: `${entry.reference} · ${entry.currency} ${amount}` }];
+          })
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setRelatedOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function pick(f: File | undefined) {
     if (!f) return;
@@ -130,9 +154,9 @@ export default function NewTicketModal({
                 className={`${field} appearance-none border-[#E7EAF0] pr-9`}
               >
                 <option value="">None</option>
-                {RELATED_TRANSACTIONS.map((t) => (
+                {relatedOptions.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.id} · {t.amount}
+                    {t.label}
                   </option>
                 ))}
               </select>

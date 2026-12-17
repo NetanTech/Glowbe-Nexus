@@ -17,7 +17,6 @@ const menu = [
   { label: "Home", href: "/dashboard", Icon: HomeIcon },
   { label: "Wallet", href: "/wallet", Icon: WalletIcon },
   { label: "Investments", href: "/investments", Icon: InvestmentIcon },
-  { label: "My courses", href: "/my-courses", Icon: PurchasesIcon },
   { label: "My Purchases", href: "/purchases", Icon: PurchasesIcon },
 ] as const;
 

@@ -40,7 +40,7 @@ export const SUPPORT_PHONE = "+234 814 758 3789";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_FILES = ["image/png", "image/jpeg", "application/pdf"];
 
-export const CATEGORIES = ["Withdrawals", "Deposits", "Investments", "Courses", "Verification", "Account"];
+export const CATEGORIES = ["Withdrawals", "Deposits", "Investments", "Courses", "Mentorship", "Verification", "Account"];
 
 export const RELATED_TRANSACTIONS: RelatedTx[] = [
   { id: "WDR-55K90T2A", kind: "Withdrawal", amount: "$1,500.00", status: "Under review", href: "/wallet/withdrawals" },

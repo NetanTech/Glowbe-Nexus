@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { fetchNotificationPrefs, saveNotificationPrefs, type NotifPrefs } from "@/src/lib/notifications-api";
 import { SetIcon } from "./icons";
 import { Toggle, btnPrimary } from "./ui";
 
@@ -65,19 +66,36 @@ const SAVED: Prefs = {
 };
 
 export default function NotificationsTab() {
-  const [saved, setSaved] = useState(SAVED);
-  const [prefs, setPrefs] = useState(SAVED);
+  const [saved, setSaved] = useState<NotifPrefs>(SAVED);
+  const [prefs, setPrefs] = useState<NotifPrefs>(SAVED);
   const [status, setStatus] = useState("");
   const dirty = JSON.stringify(prefs) !== JSON.stringify(saved);
+
+  useEffect(() => {
+    fetchNotificationPrefs()
+      .then((next) => {
+        setSaved(next);
+        setPrefs(next);
+      })
+      .catch(() => undefined);
+  }, []);
 
   function toggle(id: string, channel: Channel, value: boolean) {
     setPrefs((all) => ({ ...all, [id]: { ...all[id], [channel]: value } }));
   }
 
   function save() {
-    setSaved(prefs);
-    setStatus("Preferences saved");
-    setTimeout(() => setStatus(""), 2000);
+    setStatus("Saving…");
+    saveNotificationPrefs(prefs)
+      .then((next) => {
+        setSaved(next);
+        setPrefs(next);
+        setStatus("Preferences saved");
+        setTimeout(() => setStatus(""), 2000);
+      })
+      .catch((err) => {
+        setStatus(err instanceof Error ? err.message : "Could not save preferences");
+      });
   }
 
   return (

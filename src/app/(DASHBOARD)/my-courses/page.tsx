@@ -1,5 +1,5 @@
-import MyCoursesScreen from "./components/MyCoursesScreen";
+import { redirect } from "next/navigation";
 
 export default function MyCoursesPage() {
-  return <MyCoursesScreen />;
+  redirect("/purchases");
 }

@@ -73,6 +73,12 @@ function courseIcon(productId: string): PIconName {
 function mapApiPurchase(row: AcademyPurchase): Purchase {
   const status = (row.status as PurchaseStatus) || "Active";
   const isMentorship = row.category === "Mentorship";
+  const isCourse = row.category === "Courses";
+  const waiting = isCourse && (row.buyerStatus === "waiting_for_access" || status === "Delivering link");
+  const expired = isCourse && (row.buyerStatus === "expired" || status === "Expired" || status === "Cancelled");
+  const playlists = (row.unlockedCourses || [])
+    .filter((course) => course.status === "ready" && course.playlistUrl)
+    .map((course) => ({ title: course.title, url: course.playlistUrl as string }));
   const accessLabel = row.accessEndsAt
     ? `Access ends ${formatWhen(row.accessEndsAt)}`
     : isMentorship
@@ -91,18 +97,28 @@ function mapApiPurchase(row: AcademyPurchase): Purchase {
     status,
     linkLabel: row.linkLabel,
     linkHost: row.linkHost,
-    url: row.accessUrl,
-    note:
-      row.expiringInDays != null && row.expiringInDays <= 7
-        ? `Access ends in ${row.expiringInDays} day${row.expiringInDays === 1 ? "" : "s"}. Renew to keep using the materials.`
-        : isMentorship && status === "Call booked"
-          ? "Booking link is ready. Consultation fee is non-refundable and separate from any mentorship fee."
-          : "Link ready for this purchase.",
-    noteTone: row.expiringInDays != null && row.expiringInDays <= 7 ? "warn" : "ok",
+    url: playlists[0]?.url || row.accessUrl,
+    playlists,
+    productId: isCourse ? row.productId : undefined,
+    note: waiting
+      ? "Payment is confirmed. Playlist links show here after access is granted."
+      : expired
+        ? "Access ended. Renew to start the YouTube invite again."
+        : row.expiringInDays != null && row.expiringInDays <= 7
+          ? `Access ends in ${row.expiringInDays} day${row.expiringInDays === 1 ? "" : "s"}. Renew to keep using the materials.`
+          : isMentorship && status === "Call booked"
+            ? "Booking link is ready. Consultation fee is non-refundable and separate from any mentorship fee."
+            : isCourse
+              ? "Open the playlist on YouTube while signed in with the Google account from checkout."
+              : "Link ready for this purchase.",
+    noteTone:
+      waiting || expired || (row.expiringInDays != null && row.expiringInDays <= 7) ? "warn" : "ok",
     cta:
-      row.expiringInDays != null && row.expiringInDays <= 7
+      isCourse && (expired || (row.expiringInDays != null && row.expiringInDays <= 7))
         ? { label: "Renew access", action: "renew", primary: true }
-        : undefined,
+        : row.expiringInDays != null && row.expiringInDays <= 7
+          ? { label: "Renew access", action: "renew", primary: true }
+          : undefined,
     plan: row.plan || accessLabel,
     paidWith: row.paidWith || `${row.currency} wallet`,
     purchasedAt: `${formatWhen(row.purchasedAt)} WAT`,
@@ -276,7 +292,12 @@ export default function PurchasesScreen() {
         subs.find((s) => purchases.find((p) => p.id === purchaseId)?.title === s.tierName);
       if (match) setActiveSubId(match.id);
       setBillingOpen(true);
-    } else router.push("/academy");
+    } else {
+      const item = purchases.find((p) => p.id === purchaseId);
+      router.push(
+        item?.productId ? `/academy?renew=${encodeURIComponent(item.productId)}` : "/academy"
+      );
+    }
   }
 
   async function handleRenew() {

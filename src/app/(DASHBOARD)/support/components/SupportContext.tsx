@@ -1,7 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { INITIAL_TICKETS, nowWat, type Attachment, type Ticket } from "./support-data";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createSupportTicket,
+  fetchSupportTickets,
+  markSupportTicketRead,
+  reopenSupportTicket,
+  replySupportTicket,
+  resolveSupportTicket,
+} from "@/src/lib/support-api";
+import type { Attachment, Ticket } from "./support-data";
 
 type NewTicket = {
   subject: string;
@@ -13,10 +21,11 @@ type NewTicket = {
 
 type SupportContextValue = {
   tickets: Ticket[];
-  createTicket: (input: NewTicket) => string;
-  reply: (id: string, body: string, attachment?: Attachment) => void;
-  resolve: (id: string) => void;
-  reopen: (id: string) => void;
+  loading: boolean;
+  createTicket: (input: NewTicket) => Promise<string>;
+  reply: (id: string, body: string, attachment?: Attachment) => Promise<void>;
+  resolve: (id: string) => Promise<void>;
+  reopen: (id: string) => Promise<void>;
   markRead: (id: string) => void;
 };
 
@@ -28,79 +37,69 @@ export function useSupport() {
   return ctx;
 }
 
-export function SupportProvider({ children }: { children: ReactNode }) {
-  // Replace with data from your API. An empty array shows the "No support tickets yet" state.
-  const [tickets, setTickets] = useState<Ticket[]>(INITIAL_TICKETS);
+function upsert(list: Ticket[], ticket: Ticket) {
+  const index = list.findIndex((item) => item.id === ticket.id);
+  if (index === -1) return [ticket, ...list];
+  const next = list.slice();
+  next[index] = ticket;
+  return next;
+}
 
-  const update = useCallback((id: string, fn: (t: Ticket) => Ticket) => {
-    setTickets((list) => list.map((t) => (t.id === id ? fn(t) : t)));
+export function SupportProvider({ children }: { children: ReactNode }) {
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSupportTickets()
+      .then((rows) => {
+        if (!cancelled) setTickets(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setTickets([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const createTicket = useCallback((input: NewTicket) => {
-    const now = nowWat();
-    const id = `TCK-${Math.floor(10500 + Math.random() * 89000)}`;
-    const ticket: Ticket = {
-      id,
+  const createTicket = useCallback(async (input: NewTicket) => {
+    const ticket = await createSupportTicket({
       subject: input.subject,
       category: input.category,
-      status: "Open",
-      priority: "Normal",
-      openedAt: now.full,
-      lastReplyAt: now.full,
-      updated: "Just now",
-      relatedTxId: input.relatedTxId,
-      messages: [
-        { id: "m1", author: "user", name: "You", time: now.short, body: input.message, attachment: input.attachment },
-      ],
-    };
-    setTickets((list) => [ticket, ...list]);
-    return id;
+      message: input.message,
+      relatedRef: input.relatedTxId,
+      attachment: input.attachment,
+    });
+    setTickets((list) => upsert(list, ticket));
+    return ticket.id;
   }, []);
 
-  const reply = useCallback(
-    (id: string, body: string, attachment?: Attachment) => {
-      const now = nowWat();
-      update(id, (t) => ({
-        ...t,
-        lastReplyAt: now.full,
-        updated: "Just now",
-        status: t.status === "Awaiting reply" ? "In progress" : t.status,
-        messages: [...t.messages, { id: `m${t.messages.length + 1}`, author: "user", name: "You", time: now.short, body, attachment }],
-      }));
-    },
-    [update],
-  );
+  const reply = useCallback(async (id: string, body: string, attachment?: Attachment) => {
+    const ticket = await replySupportTicket(id, body, attachment);
+    setTickets((list) => upsert(list, ticket));
+  }, []);
 
-  const resolve = useCallback(
-    (id: string) => {
-      const now = nowWat();
-      update(id, (t) => ({
-        ...t,
-        status: "Resolved",
-        updated: "Just now",
-        messages: [...t.messages, { id: `m${t.messages.length + 1}`, author: "system", time: now.short, body: "Marked as resolved by you" }],
-      }));
-    },
-    [update],
-  );
+  const resolve = useCallback(async (id: string) => {
+    const ticket = await resolveSupportTicket(id);
+    setTickets((list) => upsert(list, ticket));
+  }, []);
 
-  const reopen = useCallback(
-    (id: string) => {
-      const now = nowWat();
-      update(id, (t) => ({
-        ...t,
-        status: "Open",
-        updated: "Just now",
-        messages: [...t.messages, { id: `m${t.messages.length + 1}`, author: "system", time: now.short, body: "Reopened by you" }],
-      }));
-    },
-    [update],
-  );
+  const reopen = useCallback(async (id: string) => {
+    const ticket = await reopenSupportTicket(id);
+    setTickets((list) => upsert(list, ticket));
+  }, []);
 
-  const markRead = useCallback((id: string) => update(id, (t) => (t.unread ? { ...t, unread: false } : t)), [update]);
+  const markRead = useCallback((id: string) => {
+    setTickets((list) => list.map((ticket) => (ticket.id === id ? { ...ticket, unread: false } : ticket)));
+    void markSupportTicketRead(id).catch(() => undefined);
+  }, []);
 
   return (
-    <SupportContext.Provider value={{ tickets, createTicket, reply, resolve, reopen, markRead }}>
+    <SupportContext.Provider value={{ tickets, loading, createTicket, reply, resolve, reopen, markRead }}>
       {children}
     </SupportContext.Provider>
   );

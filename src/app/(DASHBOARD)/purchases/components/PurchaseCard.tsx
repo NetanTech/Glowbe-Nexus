@@ -64,9 +64,30 @@ export default function PurchaseCard({
           <div className="min-w-0">
             <p className="text-[12px] font-medium text-[#1B2430]">Preparing your access link</p>
             <p className="mt-0.5 text-[11px] text-[#667085]">
-              Payment confirmed 2 minutes ago. Your {item.linkLabel} link will appear here and in your email shortly.
+              Payment is confirmed. Your playlist link will appear here and in your email after access is granted.
             </p>
           </div>
+        </div>
+      ) : item.playlists && item.playlists.length > 0 && !expired ? (
+        <div className="mt-4 space-y-2">
+          {item.playlists.map((link) => (
+            <div
+              key={`${link.title}-${link.url}`}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F8F9FB] px-4 py-3"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <PIcon name="link" size={15} className="shrink-0 text-[#667085]" />
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium text-[#1B2430]">{link.title}</p>
+                  <p className="truncate text-[11px] text-[#8B93A1]">{displayUrl(link.url)}</p>
+                </div>
+              </div>
+              <a href={link.url} target="_blank" rel="noreferrer" className={smallBtn}>
+                <PIcon name="external" size={13} />
+                Open
+              </a>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F8F9FB] px-4 py-3">

@@ -1,21 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
-  NOTIFICATIONS,
+  notificationGroup,
+  notificationTime,
   NotifIcon,
   type AppNotification,
   type NotifCategory,
 } from "@/src/components/dashboard/notifications-data";
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/src/lib/notifications-api";
 
 const TABS = ["All", "Unread", "Wallet", "Investments", "Purchases", "Security", "Support"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function NotificationsScreen() {
-  const [items, setItems] = useState<AppNotification[]>(NOTIFICATIONS);
+  const router = useRouter();
+  const [items, setItems] = useState<AppNotification[]>([]);
   const [tab, setTab] = useState<Tab>("All");
   const unreadCount = items.filter((n) => n.unread).length;
+
+  useEffect(() => {
+    fetchNotifications()
+      .then(setItems)
+      .catch(() => setItems([]));
+  }, []);
 
   const filtered = useMemo(() => {
     if (tab === "All") return items;
@@ -24,18 +38,21 @@ export default function NotificationsScreen() {
   }, [items, tab]);
 
   const groups = useMemo(() => {
-    const order: AppNotification["group"][] = ["Today", "Yesterday", "Earlier"];
+    const order = ["Today", "Yesterday", "Earlier"] as const;
     return order
-      .map((g) => ({ group: g, rows: filtered.filter((n) => n.group === g) }))
+      .map((g) => ({ group: g, rows: filtered.filter((n) => notificationGroup(n.createdAt) === g) }))
       .filter((g) => g.rows.length > 0);
   }, [filtered]);
 
   function markAllRead() {
     setItems((list) => list.map((n) => ({ ...n, unread: false })));
+    void markAllNotificationsRead().catch(() => undefined);
   }
 
-  function markOne(id: string) {
-    setItems((list) => list.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+  function openOne(item: AppNotification) {
+    setItems((list) => list.map((n) => (n.id === item.id ? { ...n, unread: false } : n)));
+    void markNotificationRead(item.id).catch(() => undefined);
+    if (item.href) router.push(item.href);
   }
 
   return (
@@ -101,7 +118,7 @@ export default function NotificationsScreen() {
                   <li key={n.id} className="border-b border-[#EAECF0] last:border-b-0">
                     <button
                       type="button"
-                      onClick={() => markOne(n.id)}
+                      onClick={() => openOne(n)}
                       className={`flex w-full gap-4 px-5 py-5 text-left transition-colors hover:bg-[#F9FAFB] ${
                         n.unread ? "bg-[#F0F4FA]" : "bg-white"
                       }`}
@@ -112,7 +129,7 @@ export default function NotificationsScreen() {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                           <span className="text-[15px] font-semibold text-[#101828]">{n.title}</span>
-                          <span className="text-[12px] text-[#98A2B3]">{n.time}</span>
+                          <span className="text-[12px] text-[#98A2B3]">{notificationTime(n.createdAt)}</span>
                           <span className="rounded-full bg-[#F2F4F7] px-2.5 py-0.5 text-[11px] font-medium text-[#475467]">
                             {n.category}
                           </span>

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthApiError, readAccessToken } from "@/src/lib/auth-api";
+import { AuthApiError, fetchCurrentUser, readAccessToken } from "@/src/lib/auth-api";
 import { submitIdentity } from "@/src/lib/wallet-api";
 
 type Field = "country" | "bvn" | "dateOfBirth";
@@ -69,8 +69,20 @@ export default function IdentityForm() {
   const [today, setToday] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!readAccessToken()) router.replace("/login");
+    if (!readAccessToken()) {
+      router.replace("/login");
+      return;
+    }
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((user) => {
+        if (!cancelled && user?.identity_submitted_at) router.replace("/dashboard");
+      })
+      .catch(() => undefined);
     setToday(new Date().toISOString().slice(0, 10));
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const dobIso = dobToIso(dob);

@@ -33,11 +33,22 @@ export default function GoogleCallback() {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         const payload = (await response.json()) as { success?: boolean; data?: { user?: CurrentUser } };
-        if (payload.data?.user) notifyUserUpdated(payload.data.user);
+        const user = payload.data?.user;
+        if (user) notifyUserUpdated(user);
+        const requested = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+        const identityDone = Boolean(user?.identity_submitted_at);
+        const onboarding =
+          requested === "/verify-identity" || requested.startsWith("/verify-identity");
+        const destination = !user
+          ? requested
+          : identityDone
+            ? onboarding
+              ? "/dashboard"
+              : requested
+            : "/verify-identity";
+        router.replace(destination);
       } catch {
-        // session is saved; dashboard can load /me later
-      } finally {
-        router.replace(next.startsWith("/") ? next : "/dashboard");
+        router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
       }
     })();
   }, [params, router]);

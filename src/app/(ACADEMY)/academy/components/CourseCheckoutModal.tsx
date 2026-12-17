@@ -29,12 +29,17 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
   const [error, setError] = useState("");
   const [doneRef, setDoneRef] = useState("");
 
-  const price =
-    isRenewal && course.renewalPrice != null ? course.renewalPrice : course.price;
-  const priceUsd = course.priceUsd ?? (course.currency === "USD" ? price : price);
-  const priceNgn =
-    course.priceNgn ??
-    (course.currency === "NGN" ? price : Math.round(price * 1452.3 * 100) / 100);
+  const renewalMissing = isRenewal && !(course.renewalPrice != null && course.renewalPrice > 0);
+  const price = isRenewal ? course.renewalPrice ?? 0 : course.price;
+  const usdToNgn =
+    course.price > 0 && course.priceNgn
+      ? course.priceNgn / (course.priceUsd && course.priceUsd > 0 ? course.priceUsd : course.price)
+      : 1452.3;
+  const priceUsd = isRenewal ? price : (course.priceUsd ?? price);
+  const priceNgn = isRenewal
+    ? Math.round(price * usdToNgn * 100) / 100
+    : (course.priceNgn ??
+      (course.currency === "NGN" ? course.price : Math.round(course.price * 1452.3 * 100) / 100));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -51,7 +56,7 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
     Promise.all([fetchWallets(), fetchCurrentUser()])
       .then(([wallets, user]) => {
         if (cancelled) return;
-        const row = wallets.find((w) => w.currency === course.currency);
+        const row = wallets.find((w) => w.currency === "USD");
         setBalance(row?.available ?? 0);
         if (user?.email) setGoogleEmail(user.email);
       })
@@ -64,9 +69,15 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
   }, [course.currency]);
 
   const loggedIn = Boolean(readAccessToken());
-  const shortfall = balance != null && balance < price ? price - balance : 0;
+  const pricedInUsd = course.currency === "USD" && !renewalMissing;
+  const charge = pricedInUsd ? price : 0;
+  const shortfall = pricedInUsd && balance != null && balance < charge ? charge - balance : 0;
 
   async function buy() {
+    if (!pricedInUsd) {
+      setError("This course does not have a confirmed USD price yet.");
+      return;
+    }
     if (!loggedIn) {
       router.push(`/login?next=${encodeURIComponent("/academy")}`);
       return;
@@ -84,7 +95,7 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
       });
       setDoneRef(result.purchase.reference);
       setBalance(
-        result.wallets.find((w) => w.currency === course.currency)?.available ?? balance
+        result.wallets.find((w) => w.currency === "USD")?.available ?? balance
       );
     } catch (err) {
       setError(err instanceof AuthApiError || err instanceof Error ? err.message : "Purchase failed");
@@ -111,7 +122,7 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
             <h2 className="text-[18px] font-semibold text-[#1B2430]">Payment received</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[#667085]">
               Access is pending. Our team will add <strong>{googleEmail}</strong> to the private
-              YouTube videos, then email you the playlist links. Track status in My courses.
+              YouTube videos, then email you the playlist links. Track status in My Purchases.
               Reference {doneRef}.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-3">
@@ -123,10 +134,10 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
                 Close
               </button>
               <Link
-                href="/my-courses"
+                href="/purchases"
                 className="inline-flex items-center justify-center rounded-lg bg-[#23406A] px-4 py-2.5 text-[13px] font-medium text-white"
               >
-                My courses
+                My Purchases
               </Link>
             </div>
           </>
@@ -165,13 +176,13 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[13px]">
-                <span className="text-[#667085]">{course.currency} wallet</span>
+                <span className="text-[#667085]">USD wallet</span>
                 <span className="font-medium text-[#1B2430]">
                   {balance == null
                     ? loggedIn
                       ? "…"
                       : "Sign in to see"
-                    : formatMoney(balance, course.currency)}
+                    : formatMoney(balance, "USD")}
                 </span>
               </div>
             </div>
@@ -194,8 +205,11 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
             </label>
 
             <p className="mt-3 text-[12px] leading-relaxed text-[#667085]">
-              Paid from your {course.currency} wallet only. A higher course unlocks every lower
-              course for the same access period.
+              {renewalMissing
+                ? "A discounted renewal price has not been saved for this course yet."
+                : pricedInUsd
+                  ? "Paid from your USD wallet only. A higher course unlocks every lower course for the same access period."
+                  : "This course does not have a confirmed USD price yet, so checkout stays closed until an admin saves it."}
             </p>
 
             {error ? <p className="mt-3 text-[12px] text-[#DC2626]">{error}</p> : null}
@@ -206,20 +220,24 @@ export default function CourseCheckoutModal({ course, onClose, isRenewal = false
                   href="/wallet"
                   className="inline-flex items-center justify-center rounded-lg border border-[#E7EAF0] px-4 py-2.5 text-[13px] font-medium text-[#1B2430]"
                 >
-                  Fund {course.currency} wallet ({formatMoney(shortfall, course.currency)} short)
+                  Fund USD wallet ({formatMoney(shortfall, "USD")} short)
                 </Link>
               ) : null}
               <button
                 type="button"
-                disabled={pending || (loggedIn && shortfall > 0)}
+                disabled={!pricedInUsd || pending || (loggedIn && shortfall > 0)}
                 onClick={buy}
                 className="rounded-lg bg-[#23406A] px-4 py-2.5 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:bg-[#C3CAD5]"
               >
-                {!loggedIn
-                  ? "Sign in to buy"
-                  : pending
-                    ? "Purchasing…"
-                    : `Buy with wallet · ${formatMoney(price, course.currency)}`}
+                {renewalMissing
+                  ? "Renewal price not set"
+                  : !pricedInUsd
+                    ? "USD price not set"
+                  : !loggedIn
+                    ? "Sign in to buy"
+                    : pending
+                      ? "Purchasing…"
+                      : `Buy with wallet: ${formatMoney(charge, "USD")}`}
               </button>
             </div>
           </>

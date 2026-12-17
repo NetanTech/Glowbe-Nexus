@@ -140,7 +140,3 @@ export async function fetchMyPurchases() {
   return payload.data?.purchases ?? [];
 }
 
-export async function fetchMyCourses() {
-  const payload = await apiFetch<{ courses: AcademyPurchase[] }>("/api/academy/my-courses");
-  return payload.data?.courses ?? [];
-}
