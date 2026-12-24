@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { SetIcon, type SetIconName } from "./icons";
 import ProfileTab from "./ProfileTab";
 import SecurityTab from "./SecurityTab";
@@ -17,14 +17,19 @@ const TABS: { id: string; label: string; icon: SetIconName }[] = [
 
 const TAB_IDS = new Set(TABS.map((t) => t.id));
 
-export default function SettingsScreen() {
-  const params = useSearchParams();
-  const fromUrl = params.get("tab");
-  const [tab, setTab] = useState(() => (fromUrl && TAB_IDS.has(fromUrl) ? fromUrl : "profile"));
+export default function SettingsScreen({ initialTab }: { initialTab?: string }) {
+  const router = useRouter();
+  const fromUrl = initialTab && TAB_IDS.has(initialTab) ? initialTab : "profile";
+  const [tab, setTab] = useState(fromUrl);
 
   useEffect(() => {
-    if (fromUrl && TAB_IDS.has(fromUrl)) setTab(fromUrl);
+    setTab(fromUrl);
   }, [fromUrl]);
+
+  function selectTab(next: string) {
+    setTab(next);
+    router.replace(next === "profile" ? "/settings" : `/settings?tab=${next}`, { scroll: false });
+  }
 
   return (
     <div className="space-y-6">
@@ -41,7 +46,7 @@ export default function SettingsScreen() {
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => selectTab(t.id)}
               className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 pb-3 font-medium transition-colors ${
                 tab === t.id ? "border-[#23406A] text-[#23406A]" : "border-transparent text-[#667085] hover:text-[#1B2430]"
               }`}
@@ -52,10 +57,18 @@ export default function SettingsScreen() {
           ))}
         </div>
 
-        {tab === "profile" && <ProfileTab />}
-        {tab === "security" && <SecurityTab />}
-        {tab === "payout" && <PayoutTab />}
-        {tab === "notifications" && <NotificationsTab />}
+        <div hidden={tab !== "profile"}>
+          <ProfileTab />
+        </div>
+        <div hidden={tab !== "security"}>
+          <SecurityTab />
+        </div>
+        <div hidden={tab !== "payout"}>
+          <PayoutTab />
+        </div>
+        <div hidden={tab !== "notifications"}>
+          <NotificationsTab />
+        </div>
       </div>
     </div>
   );

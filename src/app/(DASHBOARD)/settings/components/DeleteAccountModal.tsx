@@ -6,37 +6,18 @@ import { Dialog, Notice, btnPrimary, btnSecondary, btnSmall } from "./ui";
 
 export type Blocker = { icon: SetIconName; title: string; detail: string; action: string; href: string };
 
-// Replace with what your API reports as still held on the account.
-export const ACCOUNT_BLOCKERS: Blocker[] = [
-  {
-    icon: "wallet",
-    title: "Withdraw your wallet balances",
-    detail: "$36,813.28 and ₦42,000.00 available",
-    action: "Withdraw",
-    href: "/wallet",
-  },
-  {
-    icon: "layers",
-    title: "3 active investments",
-    detail: "They must mature or complete a 90-day early-exit notice",
-    action: "View",
-    href: "/investments",
-  },
-  {
-    icon: "people",
-    title: "Group Mentorship subscription",
-    detail: "Cancel it so you're not charged again",
-    action: "Cancel",
-    href: "/purchases",
-  },
-];
-
 export default function DeleteAccountModal({
   blockers,
+  loading,
+  error,
+  pending,
   onClose,
   onRequest,
 }: {
   blockers: Blocker[];
+  loading?: boolean;
+  error?: string;
+  pending?: boolean;
   onClose: () => void;
   onRequest: () => void;
 }) {
@@ -48,13 +29,15 @@ export default function DeleteAccountModal({
       subtitle={
         blocked
           ? "We can only close accounts with no money held. Here's what's left to do."
-          : "This can't be undone. We'll email you to confirm before anything is deleted."
+          : "This can't be undone. Your account will be closed and you'll be signed out."
       }
       icon="trash"
       iconTone="danger"
       onClose={onClose}
     >
-      {blocked && (
+      {loading ? (
+        <div className="h-24 animate-pulse rounded-xl bg-[#F8F9FB]" />
+      ) : blocked && (
         <ul className="divide-y divide-[#F2F4F7] rounded-xl border border-[#ECEEF2]">
           {blockers.map((b) => (
             <li key={b.title} className="flex items-center justify-between gap-3 px-4 py-3.5">
@@ -73,12 +56,14 @@ export default function DeleteAccountModal({
         </ul>
       )}
 
-      <div className={blocked ? "mt-4" : ""}>
+      <div className={blocked || loading ? "mt-4" : ""}>
         <Notice>
           When everything is cleared, we&apos;ll delete your data and ask our verification partner, Dojah, to delete your
           identity records too. Transaction records we must keep by law are retained securely.
         </Notice>
       </div>
+
+      {error && <p className="mt-3 text-[12px] text-[#DC2626]">{error}</p>}
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button type="button" onClick={onClose} className={btnSecondary}>
@@ -86,11 +71,11 @@ export default function DeleteAccountModal({
         </button>
         <button
           type="button"
-          disabled={blocked}
+          disabled={blocked || loading || pending || !!error}
           onClick={onRequest}
-          className={`${btnPrimary} ${blocked ? "" : "bg-[#DC2626] hover:bg-[#B91C1C]"}`}
+          className={`${btnPrimary} ${blocked || loading ? "" : "bg-[#DC2626] hover:bg-[#B91C1C]"}`}
         >
-          Request deletion
+          {pending ? "Deleting..." : "Delete account"}
         </button>
       </div>
     </Dialog>

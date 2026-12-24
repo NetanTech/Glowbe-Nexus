@@ -107,13 +107,14 @@ export function WalletProvider({
 
   const setCurrency = useCallback((next: Currency) => {
     setCurrencyState(next);
-    setDisplayCurrency(next as DisplayCurrency);
+    setDisplayCurrency(next);
   }, []);
 
   useEffect(() => {
     setCurrencyState(getDisplayCurrency());
     const onCurrency = (e: Event) => {
-      setCurrencyState((e as CustomEvent<DisplayCurrency>).detail);
+      const next = (e as CustomEvent<DisplayCurrency>).detail;
+      setCurrencyState(next === "USD" || next === "NGN" ? next : getDisplayCurrency());
     };
     window.addEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
     return () => window.removeEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);

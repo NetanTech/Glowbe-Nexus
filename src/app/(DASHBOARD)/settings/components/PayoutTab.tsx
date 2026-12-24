@@ -1,26 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { fetchCurrentUser, fetchTwoFaStatus } from "@/src/lib/auth-api";
+import { fetchPayoutAccounts, removePayoutAccount, setDefaultPayoutAccount } from "@/src/lib/settings-api";
 import { Flag, type Currency } from "../../wallet/components/wallet-utils";
 import { SetIcon } from "./icons";
 import { IconBadge, Section } from "./ui";
 import AddPayoutModal, { type PayoutAccount } from "./AddPayoutModal";
 import RemovePayoutModal from "./RemovePayoutModal";
-
-const INITIAL_ACCOUNTS: PayoutAccount[] = [
-  { id: "a1", currency: "NGN", kind: "bank", label: "GTBank · •••• 2290", detail: "John Doe · Savings · added 12 Mar 2026", isDefault: true },
-  { id: "a2", currency: "NGN", kind: "bank", label: "Access Bank · •••• 0815", detail: "John Doe · Current · added 02 Jun 2026" },
-  {
-    id: "a3",
-    currency: "USD",
-    kind: "bank",
-    label: "Chase Bank · Checking •••• 6620",
-    detail: "John Doe · ACH · added 20 Nov 2026",
-    isDefault: true,
-    pendingWithdrawal: { amount: "$1,500.00", reference: "WDR-55K90T2A", status: "Under review" },
-  },
-  { id: "a4", currency: "USD", kind: "paypal", label: "PayPal · j•••••e@gmail.com", detail: "John Doe · added 04 Aug 2026" },
-];
 
 const GROUPS: { currency: Currency; title: string; description: string; flagLabel: string; addLabel: string }[] = [
   {
@@ -96,27 +83,54 @@ function RowMenu({ account, onDefault, onRemove }: { account: PayoutAccount; onD
 }
 
 export default function PayoutTab() {
-  const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
+  const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [verifiedName, setVerifiedName] = useState("your verified name");
   const [adding, setAdding] = useState<Currency | null>(null);
   const [removing, setRemoving] = useState<PayoutAccount | null>(null);
 
-  function setDefault(id: string, currency: Currency) {
-    setAccounts((list) => list.map((a) => (a.currency === currency ? { ...a, isDefault: a.id === id } : a)));
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchPayoutAccounts(), fetchCurrentUser()])
+      .then(([data, user]) => {
+        if (!active) return;
+        setAccounts(data.accounts);
+        if (user?.name?.trim()) setVerifiedName(user.name.trim());
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load payout accounts.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function setDefault(id: string) {
+    setError("");
+    try {
+      await setDefaultPayoutAccount(id);
+      const data = await fetchPayoutAccounts();
+      setAccounts(data.accounts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the default account.");
+    }
   }
 
-  function remove(account: PayoutAccount) {
-    setAccounts((list) => {
-      const rest = list.filter((a) => a.id !== account.id);
-      if (!account.isDefault) return rest;
-      const nextDefault = rest.find((a) => a.currency === account.currency);
-      return rest.map((a) => (a === nextDefault ? { ...a, isDefault: true } : a));
-    });
+  async function remove(account: PayoutAccount, twoFaCode: string) {
+    const status = await fetchTwoFaStatus().catch(() => ({ enabled: false }));
+    const next = await removePayoutAccount(account.id, status.enabled ? twoFaCode : undefined);
+    setAccounts(next);
     setRemoving(null);
   }
 
   return (
     <>
       <div className="divide-y divide-[#ECEEF2]">
+        {error && <p className="py-3 text-[12px] text-[#DC2626]">{error}</p>}
         {GROUPS.map((group) => {
           const list = accounts.filter((a) => a.currency === group.currency);
           return (
@@ -126,6 +140,10 @@ export default function PayoutTab() {
                 {group.flagLabel}
               </p>
               <div className="mt-3 space-y-3">
+                {loading ? <div className="h-16 animate-pulse rounded-xl bg-[#F8F9FB]" /> : null}
+                {!loading && list.length === 0 ? (
+                  <p className="rounded-xl bg-[#F8F9FB] px-4 py-3 text-[12px] text-[#667085]">No {group.currency} payout account yet.</p>
+                ) : null}
                 {list.map((a) => (
                   <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#ECEEF2] bg-white px-4 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
@@ -144,7 +162,7 @@ export default function PayoutTab() {
                         <p className="mt-0.5 text-[11px] text-[#8B93A1]">{a.detail}</p>
                       </div>
                     </div>
-                    <RowMenu account={a} onDefault={() => setDefault(a.id, a.currency)} onRemove={() => setRemoving(a)} />
+                    <RowMenu account={a} onDefault={() => setDefault(a.id)} onRemove={() => setRemoving(a)} />
                   </div>
                 ))}
 
@@ -164,8 +182,8 @@ export default function PayoutTab() {
         <Section title="Security" description="How we protect your payout details.">
           <ul className="space-y-2.5 rounded-xl bg-[#F8F9FB] p-4 text-[12px] text-[#475467]">
             {[
-              "Account names must match your verified identity (John Doe).",
-              "Adding, editing or removing a payout account needs a two-factor code.",
+              `Account names must match your verified identity (${verifiedName}).`,
+              "When two-factor authentication is on, adding or removing a payout account needs a code.",
               "Bank details are encrypted, and we'll email you whenever they change.",
             ].map((line) => (
               <li key={line} className="flex items-start gap-2.5">
@@ -182,16 +200,19 @@ export default function PayoutTab() {
           currency={adding}
           onClose={() => setAdding(null)}
           onAdd={(account) => {
-            setAccounts((list) => {
-              const first = !list.some((a) => a.currency === account.currency);
-              return [...list, { ...account, id: `a${Date.now()}`, isDefault: first }];
-            });
+            setAccounts((list) => [...list, account]);
             setAdding(null);
           }}
         />
       )}
 
-      {removing && <RemovePayoutModal account={removing} onClose={() => setRemoving(null)} onRemove={() => remove(removing)} />}
+      {removing && (
+        <RemovePayoutModal
+          account={removing}
+          onClose={() => setRemoving(null)}
+          onRemove={(code) => remove(removing, code)}
+        />
+      )}
     </>
   );
 }

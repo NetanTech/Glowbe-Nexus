@@ -1,7 +1,7 @@
 import { apiFetch } from "@/src/lib/auth-api";
 import type { AppNotification } from "@/src/components/dashboard/notifications-data";
 
-export type NotifChannel = "inApp" | "email" | "sms" | "push";
+export type NotifChannel = "inApp" | "email" | "sms";
 export type NotifPrefs = Record<string, Record<NotifChannel, boolean>>;
 
 export async function fetchNotifications() {

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Icon } from "../../components/icons";
 import { formatMoney, type Currency } from "../../components/wallet-utils";
+import { getUsdNgnRate } from "@/src/lib/display-currency";
 
 export type WithdrawalStatus = "Under review" | "Approved" | "Processing" | "Paid" | "Rejected" | "Cancelled";
 
@@ -51,7 +52,7 @@ export default function WithdrawalDetailsDrawer({
   }, [onClose]);
 
   const amount = formatMoney(
-    currency === "USD" ? item.amountUsd : item.amountUsd * 1452.3,
+    currency === "USD" ? item.amountUsd : item.amountUsd * getUsdNgnRate(),
     currency,
   );
 

@@ -22,7 +22,6 @@ import {
   CURRENCIES,
   Flag,
   SYMBOL,
-  USD_NGN_RATE,
   convert,
   downloadFile,
   formatMoney,
@@ -32,6 +31,7 @@ import {
   watTime,
   type Currency,
 } from "./wallet-utils";
+import { getUsdNgnRate } from "@/src/lib/display-currency";
 
 type Method = "paystack" | "flutterwave";
 type Step =
@@ -80,7 +80,7 @@ export default function FundModal() {
   const [method, setMethod] = useState<Method>("paystack");
   const [reference, setReference] = useState("");
   const [lockedAt, setLockedAt] = useState(() => new Date(0));
-  const [rate, setRate] = useState(USD_NGN_RATE);
+  const [rate, setRate] = useState(getUsdNgnRate());
   const [ratesLive, setRatesLive] = useState(true);
   const [startedAt, setStartedAt] = useState(() => new Date(0));
   const [payPending, setPayPending] = useState(false);
@@ -124,7 +124,7 @@ export default function FundModal() {
     setPayError("");
     setLockedAt(new Date());
     setRatesLive(true);
-    setRate(USD_NGN_RATE);
+    setRate(getUsdNgnRate());
     setStep("review");
   }
 

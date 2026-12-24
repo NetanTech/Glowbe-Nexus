@@ -6,6 +6,7 @@ import Mentorship from "./components/Mentorship";
 import OurCourses from "./components/OurCourses";
 import PreviewVideos from "./components/PreviewVideos";
 import WhyChooseUs from "./components/WhyChooseUs";
+import TestAcademyTools from "@/src/components/TestAcademyTools";
 
 export default function AcademyPage() {
   return (
@@ -17,6 +18,9 @@ export default function AcademyPage() {
             <Hero />
             <WhyChooseUs />
             <PreviewVideos />
+            <div className="mx-auto w-full max-w-[1200px] px-4 pb-10 sm:px-6">
+              <TestAcademyTools />
+            </div>
           </div>
           <div className="bg-black">
             <OurCourses />

@@ -25,6 +25,7 @@ export type CurrentUser = {
   identity_country?: string | null;
   bvn_last4?: string | null;
   identity_submitted_at?: string | null;
+  display_currency?: "NGN" | "USD" | null;
 };
 
 export type TwoFaStatus = {
@@ -39,9 +40,30 @@ export type TwoFaSetup = {
   manualKey: string;
 };
 
+const USER_CACHE_KEY = "glowbe_cached_user";
+
 let cachedUser: CurrentUser | null = null;
+let inflightUser: Promise<CurrentUser | null> | null = null;
+
+function readStoredUser() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredUser(user: CurrentUser | null) {
+  if (typeof window === "undefined") return;
+  if (user) sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+  else sessionStorage.removeItem(USER_CACHE_KEY);
+}
 
 export function getCachedUser() {
+  if (cachedUser) return cachedUser;
+  cachedUser = readStoredUser();
   return cachedUser;
 }
 
@@ -114,6 +136,8 @@ export function clearSession() {
   localStorage.removeItem(ACCESS_KEY);
   localStorage.removeItem(REFRESH_KEY);
   cachedUser = null;
+  inflightUser = null;
+  writeStoredUser(null);
 }
 
 let refreshing: Promise<string | null> | null = null;
@@ -162,21 +186,35 @@ export async function apiFetch<T>(path: string, init: { method?: string; body?: 
 
 export function notifyUserUpdated(user: CurrentUser) {
   cachedUser = user;
+  writeStoredUser(user);
   window.dispatchEvent(new CustomEvent<CurrentUser>(USER_UPDATED_EVENT, { detail: user }));
 }
 
-export async function fetchCurrentUser() {
+export async function fetchCurrentUser(options?: { refresh?: boolean }) {
   if (!readAccessToken()) {
     cachedUser = null;
+    inflightUser = null;
+    writeStoredUser(null);
     return null;
   }
-  try {
-    const payload = await apiFetch<{ user?: CurrentUser }>("/api/auth/me");
-    cachedUser = payload.data?.user ?? null;
-    return cachedUser;
-  } catch {
-    return cachedUser;
-  }
+  const existing = getCachedUser();
+  if (!options?.refresh && existing) return existing;
+  if (inflightUser) return inflightUser;
+
+  inflightUser = (async () => {
+    try {
+      const payload = await apiFetch<{ user?: CurrentUser }>("/api/auth/me");
+      cachedUser = payload.data?.user ?? null;
+      writeStoredUser(cachedUser);
+      return cachedUser;
+    } catch {
+      return cachedUser;
+    } finally {
+      inflightUser = null;
+    }
+  })();
+
+  return inflightUser;
 }
 
 export async function uploadAvatar(file: File) {

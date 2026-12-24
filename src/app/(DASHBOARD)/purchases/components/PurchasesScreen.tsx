@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchMyPurchases, type AcademyPurchase } from "@/src/lib/academy-api";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
+import { convertAmount } from "@/src/lib/display-currency";
+import TestAcademyTools from "@/src/components/TestAcademyTools";
 import {
   cancelMentorship,
   fetchMySubscriptions,
@@ -166,6 +169,7 @@ function useFlash() {
 
 export default function PurchasesScreen() {
   const router = useRouter();
+  const { currency: displayCurrency } = useDisplayCurrency();
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const [copiedId, flashCopied] = useFlash();
@@ -260,8 +264,14 @@ export default function PurchasesScreen() {
           : undefined,
       );
     });
-    return [...listPurchases, ...cards];
-  }, [listPurchases, subs, rawPurchases]);
+    return [...listPurchases, ...cards].map((item) => ({
+      ...item,
+      price:
+        item.currency === displayCurrency
+          ? item.price
+          : `${formatMoney(convertAmount(item.amount, item.currency, displayCurrency), displayCurrency)}${item.price.includes("/ month") ? " / month" : ""}`,
+    }));
+  }, [listPurchases, subs, rawPurchases, displayCurrency]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -355,6 +365,8 @@ export default function PurchasesScreen() {
           </Link>
         )}
       </div>
+
+      <TestAcademyTools onDone={() => void reload()} />
 
       {!loaded ? (
         <div className="h-40 animate-pulse rounded-xl bg-[#F8F9FB]" />

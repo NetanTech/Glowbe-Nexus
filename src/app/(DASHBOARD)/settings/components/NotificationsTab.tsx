@@ -5,9 +5,9 @@ import { fetchNotificationPrefs, saveNotificationPrefs, type NotifPrefs } from "
 import { SetIcon } from "./icons";
 import { Toggle, btnPrimary } from "./ui";
 
-const CHANNELS = ["inApp", "email", "sms", "push"] as const;
+const CHANNELS = ["inApp", "email", "sms"] as const;
 type Channel = (typeof CHANNELS)[number];
-const CHANNEL_LABEL: Record<Channel, string> = { inApp: "In-app", email: "Email", sms: "SMS", push: "Push" };
+const CHANNEL_LABEL: Record<Channel, string> = { inApp: "In-app", email: "Email", sms: "SMS" };
 
 type Prefs = Record<string, Record<Channel, boolean>>;
 
@@ -49,20 +49,19 @@ const GROUPS: Group[] = [
   },
 ];
 
-const p = (inApp: boolean, email: boolean, sms: boolean, push: boolean) => ({ inApp, email, sms, push });
+const p = (inApp: boolean, email: boolean, sms: boolean) => ({ inApp, email, sms });
 
-// Replace with the user's saved preferences from your API.
 const SAVED: Prefs = {
-  signin: p(true, true, true, true),
-  sensitive: p(true, true, true, false),
-  kyc: p(true, true, false, true),
-  money: p(true, true, true, true),
-  investment: p(true, true, false, true),
-  maturity: p(true, true, true, true),
-  growth: p(true, false, false, true),
-  courses: p(true, true, false, false),
-  support: p(true, true, false, true),
-  news: p(true, false, false, false),
+  signin: p(true, true, true),
+  sensitive: p(true, true, true),
+  kyc: p(true, true, false),
+  money: p(true, true, true),
+  investment: p(true, true, false),
+  maturity: p(true, true, true),
+  growth: p(true, false, false),
+  courses: p(true, true, false),
+  support: p(true, true, false),
+  news: p(true, false, false),
 };
 
 export default function NotificationsTab() {
@@ -107,7 +106,7 @@ export default function NotificationsTab() {
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-[#ECEEF2] bg-white">
-        <table className="w-full min-w-[640px] text-left">
+        <table className="w-full min-w-[560px] text-left">
           <thead className="border-b border-[#ECEEF2] bg-[#FAFBFD] text-[12px] text-[#667085]">
             <tr>
               <th className="px-5 py-3 font-medium">Notification</th>
@@ -122,7 +121,7 @@ export default function NotificationsTab() {
             {GROUPS.map((group, gi) => (
               <Fragment key={group.title}>
                 <tr className={gi > 0 ? "border-t border-[#ECEEF2]" : ""}>
-                  <td colSpan={5} className="px-5 pb-1 pt-4">
+                  <td colSpan={4} className="px-5 pb-1 pt-4">
                     <span className="flex items-center gap-2 text-[12px] font-semibold text-[#1B2430]">
                       {group.title}
                       {group.locked && (

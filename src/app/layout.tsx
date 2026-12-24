@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import ChatWidget from "@/src/components/ChatWidget";
+import DisplayCurrencySync from "@/src/components/DisplayCurrencySync";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${dmSans.variable} h-full antialiased`}>
       <body className={`${plusJakarta.className} flex min-h-full flex-col text-foreground`}>
+        <DisplayCurrencySync />
         {children}
         <ChatWidget />
       </body>

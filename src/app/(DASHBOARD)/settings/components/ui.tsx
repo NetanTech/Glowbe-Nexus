@@ -210,24 +210,27 @@ export function TwoFactorStep({
   onBack,
   onConfirm,
   confirmLabel = "Confirm",
+  required = true,
 }: {
   onBack: () => void;
-  onConfirm: () => void;
+  onConfirm: (code: string) => void | Promise<void>;
   confirmLabel?: string;
+  required?: boolean;
 }) {
   const [code, setCodeState] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
   async function submit() {
-    if (code.length < 6 || pending) return;
+    if (pending) return;
+    if (required && code.length < 6) return;
     setPending(true);
     setError("");
     try {
-      await verifyTwoFaCode(code);
-      onConfirm();
+      if (required) await verifyTwoFaCode(code);
+      await onConfirm(code);
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : "That code is incorrect. Try again.");
+      setError(err instanceof Error ? err.message : "That code is incorrect. Try again.");
     } finally {
       setPending(false);
     }
@@ -235,23 +238,29 @@ export function TwoFactorStep({
 
   return (
     <div>
-      <p className="text-[12px] text-[#667085]">Enter the 6-digit code from your authenticator app (or a backup code).</p>
-      <div className="mt-3">
-        <OtpInput
-          value={code}
-          onChange={(v) => {
-            setCodeState(v);
-            setError("");
-          }}
-          invalid={!!error}
-        />
-      </div>
+      {required ? (
+        <>
+          <p className="text-[12px] text-[#667085]">Enter the 6-digit code from your authenticator app (or a backup code).</p>
+          <div className="mt-3">
+            <OtpInput
+              value={code}
+              onChange={(v) => {
+                setCodeState(v);
+                setError("");
+              }}
+              invalid={!!error}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="text-[12px] text-[#667085]">Confirm this change to update your payout accounts.</p>
+      )}
       {error && <FieldError>{error}</FieldError>}
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button type="button" onClick={onBack} className={btnSecondary}>
           Back
         </button>
-        <button type="button" disabled={code.length < 6 || pending} onClick={submit} className={btnPrimary}>
+        <button type="button" disabled={(required && code.length < 6) || pending} onClick={submit} className={btnPrimary}>
           {pending ? "Checking…" : confirmLabel}
         </button>
       </div>

@@ -1,16 +1,19 @@
+import { DEFAULT_USD_NGN_RATE, getUsdNgnRate } from "@/src/lib/display-currency";
+
 export type Currency = "NGN" | "USD";
 
 export const CURRENCIES: Currency[] = ["NGN", "USD"];
 export const SYMBOL: Record<Currency, string> = { NGN: "₦", USD: "$" };
 
-// 1 USD = ₦1,452.30. Replace with a live rate from your API.
-export const USD_NGN_RATE = 1452.3;
+// Fallback until /api/fx loads. convert() always uses the latest rate.
+export const USD_NGN_RATE = DEFAULT_USD_NGN_RATE;
 
 export const other = (c: Currency): Currency => (c === "NGN" ? "USD" : "NGN");
 
 export function convert(value: number, from: Currency, to: Currency) {
   if (from === to) return value;
-  return from === "USD" ? value * USD_NGN_RATE : value / USD_NGN_RATE;
+  const rate = getUsdNgnRate();
+  return from === "USD" ? value * rate : value / rate;
 }
 
 export function formatMoney(value: number, currency: Currency) {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatMoney, type Currency } from "../../wallet/components/wallet-utils";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
 
 const noteClass =
   "font-dm text-[12px] font-normal leading-[20px] tracking-[-0.02em] text-[#505050]";
@@ -137,10 +138,15 @@ function parseAmount(raw: string) {
 }
 
 export default function InvestmentsPortfolios() {
+  const { currency: displayCurrency } = useDisplayCurrency();
   const [currency, setCurrency] = useState<Currency>("USD");
   const [amountText, setAmountText] = useState("10000.00");
   const [amountFocused, setAmountFocused] = useState(false);
   const [tenure, setTenure] = useState<(typeof TENURES)[number]>(3);
+
+  useEffect(() => {
+    setCurrency(displayCurrency);
+  }, [displayCurrency]);
 
   const principal = parseAmount(amountText);
   const amountDisplay =

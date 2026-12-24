@@ -67,7 +67,12 @@ export default function NotificationsPanel() {
         type="button"
         aria-label="Notifications"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            if (!v) load();
+            return !v;
+          });
+        }}
         className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E7EAF0] bg-white text-[#101828] hover:bg-[#F9FAFB]"
       >
         <BellsIcon size={20} className="text-[#101828]" />

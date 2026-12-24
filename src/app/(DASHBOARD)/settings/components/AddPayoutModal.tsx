@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fetchCurrentUser, fetchTwoFaStatus } from "@/src/lib/auth-api";
+import { addPayoutAccount, fetchPayoutAccounts, resolveNgnAccount, type NgnBank } from "@/src/lib/settings-api";
 import type { Currency } from "../../wallet/components/wallet-utils";
 import { SetIcon } from "./icons";
 import { Dialog, Notice, TwoFactorStep, btnPrimary, btnSecondary } from "./ui";
@@ -15,43 +17,53 @@ export type PayoutAccount = {
   pendingWithdrawal?: { amount: string; reference: string; status: string };
 };
 
-const VERIFIED_NAME = "John Doe";
-
-const NGN_BANKS = [
-  "Access Bank",
-  "First Bank of Nigeria",
-  "Guaranty Trust Bank (GTBank)",
-  "Kuda Microfinance Bank",
-  "Moniepoint MFB",
-  "OPay",
-  "United Bank for Africa (UBA)",
-  "Zenith Bank",
+const FALLBACK_BANKS: NgnBank[] = [
+  { name: "Access Bank", code: "044" },
+  { name: "First Bank of Nigeria", code: "011" },
+  { name: "Guaranty Trust Bank (GTBank)", code: "058" },
+  { name: "Kuda Microfinance Bank", code: "50211" },
+  { name: "Moniepoint MFB", code: "50515" },
+  { name: "OPay", code: "999992" },
+  { name: "United Bank for Africa (UBA)", code: "033" },
+  { name: "Zenith Bank", code: "057" },
 ];
-
-const shortBank = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.replace(/ (Bank|Microfinance Bank|MFB).*$/, " Bank").trim();
 
 const field =
   "mt-2 w-full rounded-lg border border-[#E7EAF0] bg-white px-3.5 py-2.5 text-[13px] text-[#1B2430] outline-none placeholder:text-[#98A2B3] focus:border-[#23406A]";
 
-type Lookup = { state: "idle" | "loading" | "matched" | "mismatch"; name?: string };
+type Lookup = { state: "idle" | "loading" | "matched" | "mismatch" | "error"; name?: string; message?: string };
 
-// Demo lookup. In production this calls Paystack / Flutterwave "resolve account".
-function useNameLookup(accountNumber: string, bank: string) {
+function useNameLookup(accountNumber: string, bankCode: string) {
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
-  const ready = accountNumber.length === 10 && !!bank;
+  const ready = accountNumber.length === 10 && !!bankCode;
 
   useEffect(() => {
-    if (!ready) return;
-    const start = window.setTimeout(() => setLookup({ state: "loading" }), 0);
-    const done = window.setTimeout(() => {
-      const name = accountNumber.endsWith("999") ? "ADEYEMI VENTURES LTD" : VERIFIED_NAME.toUpperCase();
-      setLookup({ state: name === VERIFIED_NAME.toUpperCase() ? "matched" : "mismatch", name });
-    }, 700);
+    if (!ready) {
+      setLookup({ state: "idle" });
+      return;
+    }
+    let active = true;
+    setLookup({ state: "loading" });
+    const timer = window.setTimeout(() => {
+      resolveNgnAccount(accountNumber, bankCode)
+        .then((result) => {
+          if (!active) return;
+          setLookup({
+            state: result.matched ? "matched" : "mismatch",
+            name: result.accountName,
+            message: result.verifiedName,
+          });
+        })
+        .catch((err) => {
+          if (!active) return;
+          setLookup({ state: "error", message: err instanceof Error ? err.message : "Could not check that account." });
+        });
+    }, 350);
     return () => {
-      window.clearTimeout(start);
-      window.clearTimeout(done);
+      active = false;
+      window.clearTimeout(timer);
     };
-  }, [accountNumber, bank, ready]);
+  }, [accountNumber, bankCode, ready]);
 
   return ready ? lookup : { state: "idle" as const };
 }
@@ -63,19 +75,41 @@ export default function AddPayoutModal({
 }: {
   currency: Currency;
   onClose: () => void;
-  onAdd: (account: Omit<PayoutAccount, "id">) => void;
+  onAdd: (account: PayoutAccount) => void;
 }) {
   const [step, setStep] = useState<"details" | "confirm">("details");
   const [usdKind, setUsdKind] = useState<"bank" | "paypal">("bank");
-  const [bank, setBank] = useState(currency === "NGN" ? NGN_BANKS[2] : "");
+  const [banks, setBanks] = useState<NgnBank[]>(FALLBACK_BANKS);
+  const [bankCode, setBankCode] = useState(FALLBACK_BANKS[2].code);
+  const [bank, setBank] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [routing, setRouting] = useState("");
   const [accountType, setAccountType] = useState("Checking");
   const [holder, setHolder] = useState("");
   const [paypal, setPaypal] = useState("");
+  const [verifiedName, setVerifiedName] = useState("");
+  const [twoFaRequired, setTwoFaRequired] = useState(false);
+  const [error, setError] = useState("");
 
-  const lookup = useNameLookup(currency === "NGN" ? accountNumber : "", bank);
-  const holderMatches = holder.trim().toLowerCase() === VERIFIED_NAME.toLowerCase();
+  useEffect(() => {
+    fetchCurrentUser()
+      .then((user) => setVerifiedName(user?.name?.trim() || ""))
+      .catch(() => undefined);
+    fetchTwoFaStatus()
+      .then((status) => setTwoFaRequired(status.enabled))
+      .catch(() => undefined);
+    fetchPayoutAccounts()
+      .then((data) => {
+        if (data.banks.length) {
+          setBanks(data.banks);
+          setBankCode((current) => data.banks.find((item) => item.code === current)?.code || data.banks[0].code);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const lookup = useNameLookup(currency === "NGN" ? accountNumber : "", currency === "NGN" ? bankCode : "");
+  const holderMatches = verifiedName.length > 0 && holder.trim().toLowerCase() === verifiedName.toLowerCase();
 
   const valid =
     currency === "NGN"
@@ -84,32 +118,29 @@ export default function AddPayoutModal({
         ? /^\S+@\S+\.\S+$/.test(paypal)
         : bank.trim().length > 1 && /^\d{9}$/.test(routing) && /^\d{4,17}$/.test(accountNumber) && holderMatches;
 
-  function build(): Omit<PayoutAccount, "id"> {
-    const last4 = accountNumber.slice(-4);
-    if (currency === "NGN") {
-      return { currency, kind: "bank", label: `${shortBank(bank)} · •••• ${last4}`, detail: `${VERIFIED_NAME} · added just now` };
-    }
-    if (usdKind === "paypal") {
-      const [user, domain] = paypal.split("@");
-      return {
-        currency,
-        kind: "paypal",
-        label: `PayPal · ${user[0]}•••••${user.slice(-1)}@${domain}`,
-        detail: `${VERIFIED_NAME} · added just now`,
-      };
-    }
-    return {
+  async function submit(twoFaCode: string) {
+    setError("");
+    const account = await addPayoutAccount({
       currency,
-      kind: "bank",
-      label: `${bank.trim()} · ${accountType} •••• ${last4}`,
-      detail: `${VERIFIED_NAME} · ACH · added just now`,
-    };
+      kind: currency === "USD" ? usdKind : "bank",
+      bankName: currency === "NGN" ? banks.find((item) => item.code === bankCode)?.name : bank.trim(),
+      bankCode: currency === "NGN" ? bankCode : undefined,
+      accountNumber: currency === "USD" && usdKind === "paypal" ? undefined : accountNumber,
+      accountType: currency === "USD" && usdKind === "bank" ? accountType : undefined,
+      routingNumber: currency === "USD" && usdKind === "bank" ? routing : undefined,
+      holderName: currency === "USD" && usdKind === "bank" ? holder.trim() : undefined,
+      paypalEmail: currency === "USD" && usdKind === "paypal" ? paypal : undefined,
+      twoFaCode: twoFaRequired ? twoFaCode : undefined,
+    });
+    onAdd(account);
   }
 
   const title = currency === "NGN" ? "Add an NGN bank account" : "Add a USD payout account";
   const subtitle =
     step === "confirm"
-      ? "Confirm this change with your two-factor code."
+      ? twoFaRequired
+        ? "Confirm this change with your two-factor code."
+        : "Confirm this payout account."
       : currency === "NGN"
         ? "You need a payout account in naira before you can withdraw from your NGN wallet."
         : "Withdrawals from your USD wallet are settled to this account in US dollars.";
@@ -117,7 +148,12 @@ export default function AddPayoutModal({
   return (
     <Dialog title={title} subtitle={subtitle} icon="bank" onClose={onClose}>
       {step === "confirm" ? (
-        <TwoFactorStep onBack={() => setStep("details")} onConfirm={() => onAdd(build())} confirmLabel="Add account" />
+        <TwoFactorStep
+          onBack={() => setStep("details")}
+          onConfirm={submit}
+          confirmLabel="Add account"
+          required={twoFaRequired}
+        />
       ) : (
         <div className="space-y-4">
           {currency === "USD" && (
@@ -140,9 +176,11 @@ export default function AddPayoutModal({
               <label className="block">
                 <span className="text-[12px] font-medium text-[#1B2430]">Bank</span>
                 <span className="relative flex items-center">
-                  <select value={bank} onChange={(e) => setBank(e.target.value)} className={`${field} appearance-none pr-9`}>
-                    {NGN_BANKS.map((b) => (
-                      <option key={b}>{b}</option>
+                  <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className={`${field} appearance-none pr-9`}>
+                    {banks.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.name}
+                      </option>
                     ))}
                   </select>
                   <SetIcon name="chevron" size={14} className="pointer-events-none absolute right-3 mt-2 text-[#667085]" />
@@ -176,7 +214,12 @@ export default function AddPayoutModal({
               )}
               {lookup.state === "mismatch" && (
                 <Notice icon="warning" tone="danger">
-                  {lookup.name} doesn&apos;t match {VERIFIED_NAME}. Use an account in your own name.
+                  {lookup.name} doesn&apos;t match {lookup.message || verifiedName}. Use an account in your own name.
+                </Notice>
+              )}
+              {lookup.state === "error" && (
+                <Notice icon="warning" tone="danger">
+                  {lookup.message}
                 </Notice>
               )}
             </>
@@ -218,10 +261,15 @@ export default function AddPayoutModal({
               </label>
               <label className="block">
                 <span className="text-[12px] font-medium text-[#1B2430]">Account holder name</span>
-                <input value={holder} onChange={(e) => setHolder(e.target.value)} placeholder={VERIFIED_NAME} className={field} />
+                <input
+                  value={holder}
+                  onChange={(e) => setHolder(e.target.value)}
+                  placeholder={verifiedName || "Your full name"}
+                  className={field}
+                />
                 {holder.trim() && !holderMatches && (
                   <span className="mt-1.5 block text-[11px] text-[#DC2626]">
-                    This must match your verified name ({VERIFIED_NAME}).
+                    This must match your verified name ({verifiedName || "your account name"}).
                   </span>
                 )}
               </label>
@@ -236,7 +284,12 @@ export default function AddPayoutModal({
             </label>
           )}
 
-          <Notice icon="lock">You&apos;ll confirm this change with a two-factor code.</Notice>
+          <Notice icon="lock">
+            {twoFaRequired
+              ? "You'll confirm this change with a two-factor code."
+              : "We'll save this payout account to your Glowbe Nexus account."}
+          </Notice>
+          {error && <p className="text-[12px] text-[#DC2626]">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={onClose} className={btnSecondary}>

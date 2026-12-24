@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AuthApiError, changePassword } from "@/src/lib/auth-api";
+import { fetchSecurityProfile } from "@/src/lib/settings-api";
 import { SetIcon } from "./icons";
 import { Dialog, FieldError, btnPrimary, btnSecondary } from "./ui";
 
@@ -72,6 +73,13 @@ export default function ChangePasswordModal({ onClose, onChanged }: { onClose: (
   const [nextError, setNextError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
+  const [hasPassword, setHasPassword] = useState(true);
+
+  useEffect(() => {
+    fetchSecurityProfile()
+      .then((profile) => setHasPassword(profile.hasPassword))
+      .catch(() => undefined);
+  }, []);
 
   const passed = RULES.map((r) => r.test(next));
   const score = passed.filter(Boolean).length;
@@ -107,6 +115,16 @@ export default function ChangePasswordModal({ onClose, onChanged }: { onClose: (
       icon="key"
       onClose={onClose}
     >
+      {!hasPassword ? (
+        <div className="space-y-4">
+          <p className="text-[13px] leading-relaxed text-[#475467]">
+            This account doesn&apos;t have a password yet. Use Forgot password on the sign-in page to set one, then come back here to change it.
+          </p>
+          <button type="button" onClick={onClose} className={btnSecondary}>
+            Close
+          </button>
+        </div>
+      ) : (
       <form onSubmit={submit} className="space-y-4" noValidate>
         <PasswordField
           label="Current password"
@@ -177,6 +195,7 @@ export default function ChangePasswordModal({ onClose, onChanged }: { onClose: (
           </button>
         </div>
       </form>
+      )}
     </Dialog>
   );
 }

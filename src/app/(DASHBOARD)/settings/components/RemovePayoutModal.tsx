@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchTwoFaStatus } from "@/src/lib/auth-api";
 import type { PayoutAccount } from "./AddPayoutModal";
 import { Dialog, TwoFactorStep, btnPrimary, btnSecondary } from "./ui";
 
@@ -12,9 +13,16 @@ export default function RemovePayoutModal({
 }: {
   account: PayoutAccount;
   onClose: () => void;
-  onRemove: () => void;
+  onRemove: (code: string) => void | Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [twoFaRequired, setTwoFaRequired] = useState(false);
+
+  useEffect(() => {
+    fetchTwoFaStatus()
+      .then((status) => setTwoFaRequired(status.enabled))
+      .catch(() => undefined);
+  }, []);
   const pending = account.pendingWithdrawal;
 
   if (pending) {
@@ -56,7 +64,12 @@ export default function RemovePayoutModal({
       onClose={onClose}
     >
       {confirming ? (
-        <TwoFactorStep onBack={() => setConfirming(false)} onConfirm={onRemove} confirmLabel="Remove account" />
+        <TwoFactorStep
+          onBack={() => setConfirming(false)}
+          onConfirm={onRemove}
+          confirmLabel="Remove account"
+          required={twoFaRequired}
+        />
       ) : (
         <>
           <p className="text-[13px] leading-relaxed text-[#475467]">

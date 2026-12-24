@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { convertAmount } from "@/src/lib/display-currency";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
 import { PIcon } from "./icons";
 import { formatAmount, type Purchase, type Subscription } from "./purchases-data";
 
@@ -16,15 +18,15 @@ export default function PurchasesSummary({
     { label: "Expiring soon", value: purchases.filter((p) => p.expiringInDays !== undefined).length },
     { label: "Expired", value: purchases.filter((p) => p.status === "Expired").length },
   ];
-  const spent = (currency: "USD" | "NGN") =>
-    formatAmount(
-      purchases.filter((p) => p.currency === currency).reduce((total, p) => total + p.amount, 0),
-      currency,
-    );
+  const { currency } = useDisplayCurrency();
+  const spentTotal = purchases.reduce(
+    (total, purchase) => total + convertAmount(purchase.amount, purchase.currency, currency),
+    0,
+  );
   const nextBilling = !sub
     ? "None"
     : sub.state === "active"
-      ? `${sub.currency === "USD" ? "$" : "₦"}${sub.amount.toFixed(2)} · ${sub.nextCharge}`
+      ? `${formatAmount(convertAmount(sub.amount, sub.currency, currency), currency)} · ${sub.nextCharge}`
       : sub.state === "failed"
         ? `Renew · ${sub.retryOn}`
         : "None";
@@ -45,8 +47,7 @@ export default function PurchasesSummary({
 
         <dl className="mt-4 space-y-2.5 border-t border-[#F2F4F7] pt-4 text-[12px]">
           {[
-            ["Spent (USD)", spent("USD")],
-            ["Spent (NGN)", spent("NGN")],
+            ["Spent", formatAmount(spentTotal, currency)],
             ["Next billing", nextBilling],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center justify-between gap-3">

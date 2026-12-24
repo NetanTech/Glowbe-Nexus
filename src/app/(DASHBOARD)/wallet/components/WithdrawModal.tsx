@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AuthApiError, verifyTwoFaCode } from "@/src/lib/auth-api";
+import { fetchPayoutAccounts } from "@/src/lib/settings-api";
 import Modal, {
   AmountField,
   DetailsBox,
@@ -38,16 +39,16 @@ type Step =
 
 const MIN: Record<Currency, number> = { NGN: 5000, USD: 20 };
 
-type Payout = { id: string; title: string; sub: string; eta: string; short: string; icon: IconName };
+type Payout = { id: string; currency: Currency; title: string; sub: string; eta: string; short: string; icon: IconName };
 
-const PAYOUTS: Record<Currency, Payout[]> = {
-  USD: [
-    { id: "chase", title: "Chase Bank · Checking •••• 6620", sub: "John Doe · 1–2 business days after approval", eta: "1–2 business days after approval", short: "Chase Bank •••• 6620", icon: "bank" },
-    { id: "paypal", title: "PayPal · j•••••e@gmail.com", sub: "Usually within 24 hours after approval", eta: "Usually within 24 hours after approval", short: "PayPal", icon: "card" },
-  ],
-  NGN: [
-    { id: "gtb", title: "GTBank · Savings •••• 4410", sub: "John Doe · Within 24 hours after approval", eta: "Within 24 hours after approval", short: "GTBank •••• 4410", icon: "bank" },
-  ],
+const EMPTY_PAYOUT: Payout = {
+  id: "",
+  currency: "NGN",
+  title: "No payout account",
+  sub: "Add a payout account in Settings",
+  eta: "Within 24 hours after approval",
+  short: "No payout account",
+  icon: "bank",
 };
 
 const COUNTRIES = ["Nigeria", "Ghana", "Kenya", "South Africa", "United Kingdom", "United States"];
@@ -121,7 +122,8 @@ export default function WithdrawModal() {
   const [step, setStep] = useState<Step>("form");
   const [ccy, setCcy] = useState<Currency>(initial);
   const [raw, setRaw] = useState("");
-  const [payoutId, setPayoutId] = useState(PAYOUTS[initial][0].id);
+  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [payoutId, setPayoutId] = useState("");
   const [country, setCountry] = useState("Nigeria");
   const [code, setCode] = useState<string[]>(Array(6).fill(""));
   const [otpError, setOtpError] = useState("");
@@ -145,12 +147,38 @@ export default function WithdrawModal() {
     return () => window.clearInterval(id);
   }, [step, withdrawHoldRemainingMs]);
 
+  useEffect(() => {
+    let active = true;
+    fetchPayoutAccounts()
+      .then((data) => {
+        if (!active) return;
+        setPayouts(
+          data.accounts.map((account) => ({
+            id: account.id,
+            currency: account.currency,
+            title: account.label,
+            sub: account.detail,
+            eta: "Within 24 hours after approval",
+            short: account.label,
+            icon: account.kind === "paypal" ? "card" : "bank",
+          })),
+        );
+      })
+      .catch(() => {
+        if (active) setPayouts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const available = wallets[ccy].available;
   const amount = toNumber(raw);
-  const payout = PAYOUTS[ccy].find((p) => p.id === payoutId) ?? PAYOUTS[ccy][0];
+  const currencyPayouts = payouts.filter((item) => item.currency === ccy);
+  const payout = currencyPayouts.find((p) => p.id === payoutId) ?? currencyPayouts[0] ?? EMPTY_PAYOUT;
   const tooLow = raw !== "" && amount < MIN[ccy];
   const tooHigh = amount > available;
-  const valid = amount >= MIN[ccy] && !tooHigh;
+  const valid = amount >= MIN[ccy] && !tooHigh && Boolean(payout.id);
   const codeComplete = code.every(Boolean);
   const fee = 0;
 
@@ -162,7 +190,7 @@ export default function WithdrawModal() {
   function switchWallet(c: Currency) {
     setCcy(c);
     setRaw("");
-    setPayoutId(PAYOUTS[c][0].id);
+    setPayoutId("");
   }
 
   function continueFromForm() {
@@ -565,26 +593,32 @@ export default function WithdrawModal() {
 
       <div className="mb-2 mt-5 flex items-center justify-between">
         <span className="text-[12px] font-medium text-[#1B2430]">Send to</span>
-        <button type="button" className="text-[11px] font-medium text-[#23406A] hover:underline">
+        <Link href="/settings?tab=payout" className="text-[11px] font-medium text-[#23406A] hover:underline">
           Manage payout methods
-        </button>
+        </Link>
       </div>
       <div className="space-y-2" role="radiogroup" aria-label="Payout account">
-        {PAYOUTS[ccy].map((p) => (
-          <RadioCard
-            key={p.id}
-            selected={payoutId === p.id}
-            onSelect={() => setPayoutId(p.id)}
-            icon={p.icon}
-            title={p.title}
-            sub={p.sub}
-          />
-        ))}
+        {currencyPayouts.length === 0 ? (
+          <p className="rounded-xl bg-[#F8F9FB] px-4 py-3 text-[12px] text-[#667085]">
+            Add a {ccy} payout account before you can withdraw.
+          </p>
+        ) : (
+          currencyPayouts.map((p) => (
+            <RadioCard
+              key={p.id}
+              selected={payout.id === p.id}
+              onSelect={() => setPayoutId(p.id)}
+              icon={p.icon}
+              title={p.title}
+              sub={p.sub}
+            />
+          ))
+        )}
       </div>
-      <button type="button" className="mt-3 flex items-center gap-2 text-[12px] font-medium text-[#23406A] hover:underline">
+      <Link href="/settings?tab=payout" className="mt-3 flex items-center gap-2 text-[12px] font-medium text-[#23406A] hover:underline">
         <Icon name="plusCircle" size={15} />
         Add a payout account
-      </button>
+      </Link>
 
       <div className="mt-4 space-y-2.5 rounded-xl border border-[#E7EAF0] p-4">
         <InfoRow label="Withdrawal fee" value={formatMoney(fee, ccy)} />

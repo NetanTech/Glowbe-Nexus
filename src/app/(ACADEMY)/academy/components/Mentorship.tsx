@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { fetchMentorshipTiers, type MentorshipTier } from "@/src/lib/mentorship-api";
+import { convertAmount } from "@/src/lib/display-currency";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
 import MentorshipCheckoutModal from "./MentorshipCheckoutModal";
 import PrivateApplyModal from "./PrivateApplyModal";
 
@@ -77,13 +79,14 @@ function Chevron() {
   );
 }
 
-function priceParts(tier: MentorshipTier) {
+function priceParts(tier: MentorshipTier, display: "NGN" | "USD") {
   if (tier.billing === "application" || tier.price == null) {
     return { prefix: "", price: "Custom", period: "/month" };
   }
+  const amount = convertAmount(tier.price, tier.currency, display);
   return {
-    prefix: tier.currency === "USD" ? "$" : "₦",
-    price: String(Math.round(tier.price)),
+    prefix: display === "USD" ? "$" : "₦",
+    price: String(Math.round(amount)),
     period: "/Month",
   };
 }
@@ -92,6 +95,7 @@ export default function Mentorship() {
   const [tiers, setTiers] = useState<MentorshipTier[]>(FALLBACK);
   const [checkout, setCheckout] = useState<MentorshipTier | null>(null);
   const [apply, setApply] = useState<MentorshipTier | null>(null);
+  const { currency } = useDisplayCurrency();
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +132,7 @@ export default function Mentorship() {
         <div className="mt-7 rounded-[28px] border border-white/15 p-2">
           <div className="grid gap-2 lg:grid-cols-3">
             {tiers.map((tier) => {
-              const parts = priceParts(tier);
+              const parts = priceParts(tier, currency);
               const cta = tier.billing === "application" ? "Apply" : "Subscribe";
               return (
                 <article

@@ -1,23 +1,49 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { fetchCurrentUser, removeAvatar, uploadAvatar } from "@/src/lib/auth-api";
-import { getDisplayCurrency, setDisplayCurrency, type DisplayCurrency } from "@/src/lib/display-currency";
-import { Flag } from "../../wallet/components/wallet-utils";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  USER_UPDATED_EVENT,
+  clearSession,
+  fetchCurrentUser,
+  getCachedUser,
+  removeAvatar,
+  uploadAvatar,
+  type CurrentUser,
+} from "@/src/lib/auth-api";
+import {
+  DISPLAY_CURRENCY_EVENT,
+  getDisplayCurrency,
+  setDisplayCurrency,
+  type DisplayCurrency,
+} from "@/src/lib/display-currency";
+import { exportMyData, fetchDeletionCheck, requestAccountDeletion, type DeletionBlocker } from "@/src/lib/settings-api";
+import { downloadFile, Flag } from "../../wallet/components/wallet-utils";
 import { SetIcon } from "./icons";
 import { Section, btnPrimary, btnSecondary, btnSmall } from "./ui";
 import VerifyPhoneModal from "./VerifyPhoneModal";
-import DeleteAccountModal, { ACCOUNT_BLOCKERS } from "./DeleteAccountModal";
+import DeleteAccountModal from "./DeleteAccountModal";
 
 type Profile = { firstName: string; lastName: string; email: string; phone: string; currency: DisplayCurrency };
 
-const SAVED: Profile = {
-  firstName: "John",
-  lastName: "Doe",
-  email: "john.doe@gmail.com",
-  phone: "+234 803 214 4471",
+const EMPTY_PROFILE: Profile = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
   currency: "NGN",
 };
+
+function profileFromUser(user: CurrentUser): Profile {
+  const [firstName = "", ...rest] = user.name.trim().split(/\s+/);
+  return {
+    firstName,
+    lastName: rest.join(" "),
+    email: user.email,
+    phone: user.phone_number || "",
+    currency: user.display_currency === "USD" || user.display_currency === "NGN" ? user.display_currency : getDisplayCurrency(),
+  };
+}
 
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -25,48 +51,72 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const input =
   "mt-1.5 w-full rounded-lg border border-[#E7EAF0] bg-white px-3.5 py-2.5 text-[13px] text-[#1B2430] outline-none focus:border-[#23406A]";
 
+const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 export default function ProfileTab() {
-  const [saved, setSaved] = useState<Profile>(SAVED);
-  const [form, setForm] = useState<Profile>(SAVED);
+  const router = useRouter();
+  const [saved, setSaved] = useState<Profile>(EMPTY_PROFILE);
+  const [form, setForm] = useState<Profile>(EMPTY_PROFILE);
+  const [profileReady, setProfileReady] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState<"uploading" | "removing" | null>(null);
   const [photoError, setPhotoError] = useState("");
   const [status, setStatus] = useState("");
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [exportRequested, setExportRequested] = useState(false);
-  const [deletionRequested, setDeletionRequested] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportNote, setExportNote] = useState("");
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionError, setDeletionError] = useState("");
+  const [blockers, setBlockers] = useState<DeletionBlocker[]>([]);
+  const [blockersLoading, setBlockersLoading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
   const initials = `${form.firstName.slice(0, 1)}${form.lastName.slice(0, 1)}`.toUpperCase() || "IA";
   const dirty = (Object.keys(form) as (keyof Profile)[]).some((k) => form[k] !== saved[k]);
 
-  useEffect(() => {
-    const currency = getDisplayCurrency();
-    setSaved((s) => ({ ...s, currency }));
-    setForm((f) => ({ ...f, currency }));
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    fetchCurrentUser().then((user) => {
-      if (!active || !user) return;
+  useClientLayoutEffect(() => {
+    const applyUser = (user: CurrentUser | null) => {
+      if (!user) return;
+      const next = profileFromUser(user);
       setPhoto(user.profile_picture);
-      const [first = "", ...rest] = user.name.trim().split(/\s+/);
-      const next = {
-        ...SAVED,
-        firstName: first,
-        lastName: rest.join(" "),
-        email: user.email,
-        phone: user.phone_number || SAVED.phone,
-        currency: getDisplayCurrency(),
-      };
       setSaved(next);
-      setForm(next);
-    });
+      setForm((current) => {
+        const untouched =
+          current.firstName === EMPTY_PROFILE.firstName &&
+          current.lastName === EMPTY_PROFILE.lastName &&
+          current.email === EMPTY_PROFILE.email;
+        return untouched ? next : { ...current, currency: next.currency };
+      });
+      setProfileReady(true);
+    };
+
+    applyUser(getCachedUser());
+    const currency = getDisplayCurrency();
+    setSaved((current) => ({ ...current, currency }));
+    setForm((current) => ({ ...current, currency }));
+
+    let active = true;
+    if (!getCachedUser()) {
+      fetchCurrentUser().then((user) => {
+        if (active) applyUser(user);
+      });
+    }
+
+    const onUpdated = (event: Event) => applyUser((event as CustomEvent<CurrentUser>).detail);
+    const onCurrency = (event: Event) => {
+      const next = (event as CustomEvent<DisplayCurrency>).detail;
+      if (next !== "USD" && next !== "NGN") return;
+      setSaved((current) => ({ ...current, currency: next }));
+      setForm((current) => ({ ...current, currency: next }));
+    };
+    window.addEventListener(USER_UPDATED_EVENT, onUpdated);
+    window.addEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
     return () => {
       active = false;
+      window.removeEventListener(USER_UPDATED_EVENT, onUpdated);
+      window.removeEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
     };
   }, []);
 
@@ -118,6 +168,10 @@ export default function ProfileTab() {
     if (!/^\S+@\S+\.\S+$/.test(form.email)) return setStatus("Enter a valid email address");
     if (form.phone.replace(/\s/g, "") !== saved.phone.replace(/\s/g, "")) return setVerifyOpen(true);
     commit();
+  }
+
+  if (!profileReady) {
+    return <div className="mt-6 h-64 animate-pulse rounded-xl bg-[#F8F9FB]" />;
   }
 
   return (
@@ -230,7 +284,7 @@ export default function ProfileTab() {
               <div>
                 <p className="text-[13px] font-semibold text-[#166534]">You&apos;re verified</p>
                 <p className="text-[11px] text-[#15803D]">
-                  Verified by Dojah on 12 Mar 2026 · BVN + selfie liveness check · Name matched: John Doe
+                  Name matched: {form.firstName} {form.lastName}
                 </p>
               </div>
             </div>
@@ -251,7 +305,11 @@ export default function ProfileTab() {
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => set("currency", option.id)}
+                  onClick={() => {
+                  set("currency", option.id);
+                  setSaved((current) => ({ ...current, currency: option.id }));
+                  setDisplayCurrency(option.id);
+                }}
                   className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ${
                     selected ? "border-[#23406A] bg-[#F4F7FB]" : "border-[#E7EAF0] bg-white hover:bg-[#FAFBFD]"
                   }`}
@@ -288,12 +346,29 @@ export default function ProfileTab() {
                 <div>
                   <p className="text-[13px] font-medium text-[#1B2430]">Export my data</p>
                   <p className="text-[11px] text-[#8B93A1]">
-                    {exportRequested ? "Requested. Check your email shortly." : "We'll email you a download link"}
+                    {exportNote || "Download a copy of your Glowbe Nexus data"}
                   </p>
                 </div>
               </div>
-              <button type="button" disabled={exportRequested} onClick={() => setExportRequested(true)} className={`${btnSmall} disabled:opacity-50`}>
-                {exportRequested ? "Requested" : "Request"}
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={async () => {
+                  setExportBusy(true);
+                  setExportNote("");
+                  try {
+                    const data = await exportMyData();
+                    downloadFile(`glowbe-nexus-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json");
+                    setExportNote("Downloaded. We also emailed a confirmation.");
+                  } catch (err) {
+                    setExportNote(err instanceof Error ? err.message : "Could not export your data.");
+                  } finally {
+                    setExportBusy(false);
+                  }
+                }}
+                className={`${btnSmall} disabled:opacity-50`}
+              >
+                {exportBusy ? "Preparing..." : "Export"}
               </button>
             </div>
 
@@ -302,13 +377,28 @@ export default function ProfileTab() {
                 <SetIcon name="trash" size={16} className="shrink-0 text-[#DC2626]" />
                 <div>
                   <p className="text-[13px] font-medium text-[#DC2626]">Delete account</p>
-                  <p className="text-[11px] text-[#8B93A1]">
-                    {deletionRequested ? "Deletion requested. Check your email to confirm." : "Includes your verification data at Dojah"}
-                  </p>
+                  <p className="text-[11px] text-[#8B93A1]">Includes your verification data at Dojah</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setDeleteOpen(true)} className="px-2 py-1 text-[12px] font-medium text-[#DC2626] hover:underline">
-                Request
+              <button
+                type="button"
+                onClick={async () => {
+                  setDeleteOpen(true);
+                  setDeletionError("");
+                  setBlockersLoading(true);
+                  try {
+                    const check = await fetchDeletionCheck();
+                    setBlockers(check.blockers);
+                  } catch (err) {
+                    setBlockers([]);
+                    setDeletionError(err instanceof Error ? err.message : "Could not check your account.");
+                  } finally {
+                    setBlockersLoading(false);
+                  }
+                }}
+                className="px-2 py-1 text-[12px] font-medium text-[#DC2626] hover:underline"
+              >
+                Delete
               </button>
             </div>
           </div>
@@ -346,11 +436,22 @@ export default function ProfileTab() {
 
       {deleteOpen && (
         <DeleteAccountModal
-          blockers={ACCOUNT_BLOCKERS}
+          blockers={blockers}
+          loading={blockersLoading}
+          error={deletionError}
+          pending={deletionBusy}
           onClose={() => setDeleteOpen(false)}
-          onRequest={() => {
-            setDeletionRequested(true);
-            setDeleteOpen(false);
+          onRequest={async () => {
+            setDeletionBusy(true);
+            setDeletionError("");
+            try {
+              await requestAccountDeletion();
+              clearSession();
+              router.push("/login");
+            } catch (err) {
+              setDeletionError(err instanceof Error ? err.message : "Could not delete your account.");
+              setDeletionBusy(false);
+            }
           }}
         />
       )}

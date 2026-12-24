@@ -17,8 +17,8 @@ import {
   type Placement,
 } from "../investments-data";
 
-function formatVal(usd: number, currency: Currency) {
-  return formatMoney(currency === "USD" ? usd : usd * 1580, currency);
+function formatVal(amount: number, currency: Currency) {
+  return formatMoney(amount, currency);
 }
 
 function buildSeries(placement: Placement, noticeGiven: boolean) {

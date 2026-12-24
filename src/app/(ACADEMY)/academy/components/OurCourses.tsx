@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchAcademyCourses, type AcademyCourse } from "@/src/lib/academy-api";
+import { convertAmount } from "@/src/lib/display-currency";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
 import CourseCheckoutModal from "./CourseCheckoutModal";
 
 function formatMoney(amount: number, currency: "NGN" | "USD") {
@@ -72,6 +74,7 @@ export default function OurCourses() {
   const [courses, setCourses] = useState<AcademyCourse[]>(FALLBACK);
   const [checkout, setCheckout] = useState<AcademyCourse | null>(null);
   const [renewal, setRenewal] = useState(false);
+  const { currency } = useDisplayCurrency();
 
   useEffect(() => {
     let cancelled = false;
@@ -146,9 +149,19 @@ export default function OurCourses() {
                   {course.description}
                 </p>
                 <p className="my-4 border-t border-line pt-4 text-[14px] font-semibold text-foreground">
-                  {formatMoney(course.priceUsd ?? course.price, "USD")}
+                  {formatMoney(
+                    currency === "USD"
+                      ? (course.priceUsd ?? (course.currency === "USD" ? course.price : convertAmount(course.price, "NGN", "USD")))
+                      : (course.priceNgn ?? (course.currency === "NGN" ? course.price : convertAmount(course.price, "USD", "NGN"))),
+                    currency,
+                  )}
                   <span className="ml-2 text-[12px] font-medium text-muted">
-                    ≈ {formatMoney(course.priceNgn ?? course.price, "NGN")} · {course.plan}
+                    ≈ {formatMoney(
+                      currency === "USD"
+                        ? (course.priceNgn ?? (course.currency === "NGN" ? course.price : convertAmount(course.price, "USD", "NGN")))
+                        : (course.priceUsd ?? (course.currency === "USD" ? course.price : convertAmount(course.price, "NGN", "USD"))),
+                      currency === "USD" ? "NGN" : "USD",
+                    )} · {course.plan}
                   </span>
                 </p>
                 <div className="mt-auto grid gap-2">

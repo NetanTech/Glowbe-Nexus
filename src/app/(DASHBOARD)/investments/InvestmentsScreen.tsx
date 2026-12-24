@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DISPLAY_CURRENCY_EVENT,
-  getDisplayCurrency,
   setDisplayCurrency,
   type DisplayCurrency,
 } from "@/src/lib/display-currency";
-import { Flag, type Currency } from "../wallet/components/wallet-utils";
+import { convert, Flag, formatMoney, type Currency } from "../wallet/components/wallet-utils";
+import { useDisplayCurrency } from "@/src/lib/use-display-currency";
 import InvestmentsAnalytics from "./components/InvestmentsAnalytics";
 import InvestmentsEmpty from "./components/InvestmentsEmpty";
 import InvestmentsHistory from "./components/InvestmentsHistory";
@@ -28,18 +28,12 @@ type Tab = "Overview" | "Analytics" | "Portfolios" | "History";
 type Filter = PlacementStatus | "All";
 type Range = "1Y" | "3Y" | "All";
 
-const allocations = [
-  { name: "Balanced Growth", meta: "22% p.a. · 3 yrs", amountUsd: 10000, pct: 43.5, color: "#1E3A5F" },
-  { name: "Aggressive Growth", meta: "27% p.a. · 5 yrs", amountUsd: 8000, pct: 34.8, color: "#5C7494" },
-  { name: "Conservative Growth", meta: "19% p.a. · 1 yr", amountUsd: 5000, pct: 21.7, color: "#B8C4D4" },
-];
+function formatVal(amount: number, from: Currency, display: Currency) {
+  return formatMoney(convert(amount, from, display), display);
+}
 
-const NGN_RATE = 1580;
-
-function formatVal(usd: number, currency: Currency) {
-  const val = currency === "USD" ? usd : usd * NGN_RATE;
-  const symbol = currency === "USD" ? "$" : "₦";
-  return `${symbol}${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function sumInDisplay(placements: Placement[], display: Currency, pick: (item: Placement) => number) {
+  return placements.reduce((total, item) => total + convert(pick(item), item.currency, display), 0);
 }
 
 /** Iconsax Linear: document-download */
@@ -237,6 +231,7 @@ function maturedSeenKey(id: string) {
 export default function InvestmentsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { currency: displayCurrency } = useDisplayCurrency();
   const [currency, setCurrencyState] = useState<Currency>("NGN");
   const [tab, setTab] = useState<Tab>("Overview");
   const [range, setRange] = useState<Range>("All");
@@ -251,11 +246,11 @@ export default function InvestmentsScreen() {
   }
 
   useEffect(() => {
-    setCurrencyState(getDisplayCurrency());
+    setCurrencyState(displayCurrency);
     const onCurrency = (e: Event) => setCurrencyState((e as CustomEvent<DisplayCurrency>).detail);
     window.addEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
     return () => window.removeEventListener(DISPLAY_CURRENCY_EVENT, onCurrency);
-  }, []);
+  }, [displayCurrency]);
 
   useEffect(() => {
     let active = true;
@@ -284,6 +279,23 @@ export default function InvestmentsScreen() {
     if (filter === "All") return placements;
     return placements.filter((p) => p.status === filter);
   }, [filter, placements]);
+
+  const investedTotal = sumInDisplay(placements, currency, (item) => item.principalUsd);
+  const currentTotal = sumInDisplay(placements, currency, (item) => item.currentUsd);
+  const growthTotal = sumInDisplay(placements, currency, (item) => item.growthUsd);
+  const activeCount = placements.filter((item) => item.status === "Active").length;
+  const growthPct = investedTotal > 0 ? ((growthTotal / investedTotal) * 100).toFixed(2) : "0.00";
+  const liveAllocations = placements.map((item, index) => {
+    const amount = convert(item.currentUsd, item.currency, currency);
+    return {
+      id: item.id,
+      name: item.name,
+      meta: `${item.contractRate}% p.a. · ${item.term}`,
+      amount,
+      pct: currentTotal > 0 ? Math.round((amount / currentTotal) * 1000) / 10 : 0,
+      color: ["#1E3A5F", "#5C7494", "#B8C4D4", "#8AA0B8"][index % 4],
+    };
+  });
 
   const counts: Record<Filter, number> = {
     Active: placements.filter((p) => p.status === "Active").length,
@@ -448,20 +460,20 @@ export default function InvestmentsScreen() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               label="Total invested"
-              value={formatVal(23000, currency)}
-              footnote="3 active investments"
+              value={formatMoney(investedTotal, currency)}
+              footnote={`${activeCount} active investment${activeCount === 1 ? "" : "s"}`}
               icon={<Strongbox2Icon />}
             />
             <MetricCard
               label="Current value"
-              value={formatVal(28148.25, currency)}
+              value={formatMoney(currentTotal, currency)}
               footnote="Updated today, 00:05 WAT"
               icon={<Chart2Icon />}
             />
             <MetricCard
               label="Accrued growth"
-              value={`+${formatVal(5148.25, currency)}`}
-              footnote="+22.38% on principal"
+              value={`+${formatMoney(growthTotal, currency)}`}
+              footnote={`+${growthPct}% on principal`}
               valueClassName="text-[#12B76A]"
               icon={<TrendUpIcon />}
             />
@@ -475,8 +487,8 @@ export default function InvestmentsScreen() {
 
           <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.9fr)]">
             <PortfolioValueChart
-              valueLabel={formatVal(28148.25, currency)}
-              growthLabel={formatVal(5148.25, currency)}
+              valueLabel={formatMoney(currentTotal, currency)}
+              growthLabel={formatMoney(growthTotal, currency)}
               range={range}
               onRangeChange={setRange}
             />
@@ -485,9 +497,9 @@ export default function InvestmentsScreen() {
               <h2 className="text-[14px] font-semibold text-[#1B2430]">Allocation by portfolio</h2>
 
               <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-[#F2F4F7]">
-                {allocations.map((a) => (
+                {liveAllocations.map((a) => (
                   <span
-                    key={a.name}
+                    key={a.id}
                     style={{ width: `${a.pct}%`, backgroundColor: a.color }}
                     className="h-full border-r border-white last:border-r-0"
                   />
@@ -495,8 +507,8 @@ export default function InvestmentsScreen() {
               </div>
 
               <div className="mt-2 flex flex-1 flex-col divide-y divide-[#F2F4F7]">
-                {allocations.map((a) => (
-                  <div key={a.name} className="flex items-center justify-between gap-3 py-3.5">
+                {liveAllocations.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between gap-3 py-3.5">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -509,7 +521,7 @@ export default function InvestmentsScreen() {
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-[13px] font-semibold text-[#1B2430]">
-                        {formatVal(a.amountUsd, currency)}
+                        {formatMoney(a.amount, currency)}
                       </p>
                       <p className="text-[11px] text-[#8B93A1]">{a.pct}%</p>
                     </div>
@@ -656,13 +668,13 @@ export default function InvestmentsScreen() {
                         </div>
                       </td>
                       <td className="px-4 py-4 font-medium text-[#1B2430]">
-                        {formatVal(item.principalUsd, currency)}
+                        {formatVal(item.principalUsd, item.currency, currency)}
                       </td>
                       <td className="px-4 py-4 font-medium text-[#1B2430]">
-                        {formatVal(item.currentUsd, currency)}
+                        {formatVal(item.currentUsd, item.currency, currency)}
                       </td>
                       <td className="px-4 py-4 font-medium text-[#12B76A]">
-                        +{formatVal(item.growthUsd, currency)}
+                        +{formatVal(item.growthUsd, item.currency, currency)}
                       </td>
                       <td className="px-4 py-4">
                         <p className="text-[12px] font-medium text-[#1B2430]">{item.maturity}</p>

@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/icons";
 import {
-  USD_NGN_RATE,
   downloadFile,
   formatMoney,
   type Currency,
 } from "../../components/wallet-utils";
 import { formatTxDate, type WalletTx } from "./transactions-data";
+import { getUsdNgnRate } from "@/src/lib/display-currency";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -147,7 +147,7 @@ export default function ReceiptDrawer({
               <Row label={`Total ${credit ? "charged" : "debited"} (${currency}, exact)`} value={formatMoney(total, currency)} strong />
               <Row
                 label="Display rate at payment"
-                value={`1 USD = ₦${USD_NGN_RATE.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                value={`1 USD = ₦${getUsdNgnRate().toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
               />
             </div>
 

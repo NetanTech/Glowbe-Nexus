@@ -140,3 +140,21 @@ export async function fetchMyPurchases() {
   return payload.data?.purchases ?? [];
 }
 
+export async function createTestPurchase(opts: { courseId?: string; grant?: boolean }) {
+  const payload = await apiFetch<{ purchase: AcademyPurchase }>("/api/academy/test-purchase", {
+    method: "POST",
+    body: { courseId: opts.courseId, grant: Boolean(opts.grant) },
+  });
+  if (!payload.data?.purchase) throw new Error(payload.message || "Could not create the test purchase");
+  return payload.data.purchase;
+}
+
+export async function grantTestPurchase(purchaseId?: string) {
+  const payload = await apiFetch<{ purchase: AcademyPurchase }>("/api/academy/test-grant", {
+    method: "POST",
+    body: { purchaseId },
+  });
+  if (!payload.data?.purchase) throw new Error(payload.message || "Could not grant the test purchase");
+  return payload.data.purchase;
+}
+

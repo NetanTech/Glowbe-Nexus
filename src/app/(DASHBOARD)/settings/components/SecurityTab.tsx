@@ -8,6 +8,7 @@ import {
   revokeSession,
   type AuthSession,
 } from "@/src/lib/auth-api";
+import { fetchSecurityProfile } from "@/src/lib/settings-api";
 import { SetIcon, type SetIconName } from "./icons";
 import { IconBadge, Section, btnSmall } from "./ui";
 import ChangePasswordModal from "./ChangePasswordModal";
@@ -72,7 +73,8 @@ export default function SecurityTab() {
   const [codesOpen, setCodesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [disableOpen, setDisableOpen] = useState(false);
-  const [passwordChanged, setPasswordChanged] = useState("14 Aug 2026");
+  const [passwordChanged, setPasswordChanged] = useState("Not changed yet");
+  const [hasPassword, setHasPassword] = useState(true);
   const [sessions, setSessions] = useState<AuthSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [notice, setNotice] = useState("");
@@ -95,6 +97,21 @@ export default function SecurityTab() {
       .finally(() => {
         if (!cancelled) setStatusLoading(false);
       });
+    fetchSecurityProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        setHasPassword(profile.hasPassword);
+        if (profile.passwordChangedAt) {
+          setPasswordChanged(
+            new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
+              new Date(profile.passwordChangedAt),
+            ),
+          );
+        } else {
+          setPasswordChanged(profile.hasPassword ? "Not changed yet" : "No password on this account");
+        }
+      })
+      .catch(() => undefined);
     fetchSessions()
       .then((rows) => {
         if (!cancelled) setSessions(rows);
@@ -130,10 +147,10 @@ export default function SecurityTab() {
             <Row
               icon="key"
               title="Password"
-              detail={`Last changed ${passwordChanged}`}
+              detail={hasPassword ? `Last changed ${passwordChanged}` : passwordChanged}
               action={
                 <button type="button" onClick={() => setPasswordOpen(true)} className={btnSmall}>
-                  Change password
+                  {hasPassword ? "Change password" : "Password help"}
                 </button>
               }
             />

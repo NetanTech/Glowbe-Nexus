@@ -14,6 +14,11 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3003";
 
+function safeNext(value: string | null) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  return value;
+}
+
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -40,7 +45,7 @@ export default function LoginForm() {
   }, [searchParams]);
 
   function startGoogle() {
-    window.location.href = `${API_URL}/api/auth/google?next=${encodeURIComponent("/dashboard")}`;
+    window.location.href = `${API_URL}/api/auth/google?next=${encodeURIComponent(safeNext(searchParams.get("next")))}`;
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -70,7 +75,7 @@ export default function LoginForm() {
       if (result.data?.accessToken && result.data.refreshToken) {
         saveSession(result.data.accessToken, result.data.refreshToken);
       }
-      router.push("/dashboard");
+      router.push(safeNext(searchParams.get("next")));
     } catch (err) {
       if (
         err instanceof AuthApiError &&
@@ -99,7 +104,7 @@ export default function LoginForm() {
       if (result.data?.accessToken && result.data.refreshToken) {
         saveSession(result.data.accessToken, result.data.refreshToken);
       }
-      router.push("/dashboard");
+      router.push(safeNext(searchParams.get("next")));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not verify that code");
     } finally {
