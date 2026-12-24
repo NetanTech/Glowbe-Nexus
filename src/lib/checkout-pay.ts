@@ -4,6 +4,9 @@ export type PayCurrency = "NGN" | "USD";
 
 export const FALLBACK_USD_NGN_RATE = 1452.3;
 
+// Academy checkout uses both wallets: debit the matching currency first,
+// then convert the shortfall from the other wallet at the current USD/NGN rate.
+
 export function otherCurrency(currency: PayCurrency): PayCurrency {
   return currency === "NGN" ? "USD" : "NGN";
 }
