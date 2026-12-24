@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthApiError, readAccessToken } from "@/src/lib/auth-api";
+import { checkoutCoverage, FALLBACK_USD_NGN_RATE, walletAvailable } from "@/src/lib/checkout-pay";
 import { subscribeMentorship, type MentorshipTier } from "@/src/lib/mentorship-api";
-import { fetchWallets } from "@/src/lib/wallet-api";
+import { fetchCheckoutWallets, type ApiWallet } from "@/src/lib/wallet-api";
 
 function formatMoney(amount: number, currency: "NGN" | "USD") {
   return new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", {
@@ -23,7 +24,8 @@ type Props = {
 export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
   const router = useRouter();
   const price = tier.price ?? 0;
-  const [balance, setBalance] = useState<number | null>(null);
+  const [wallets, setWallets] = useState<ApiWallet[] | null>(null);
+  const [rate, setRate] = useState(FALLBACK_USD_NGN_RATE);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ reference: string; accessUrl: string; linkLabel: string } | null>(
@@ -38,18 +40,18 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
 
   useEffect(() => {
     if (!readAccessToken()) {
-      setBalance(null);
+      setWallets(null);
       return;
     }
     let cancelled = false;
-    fetchWallets()
-      .then((wallets) => {
+    fetchCheckoutWallets()
+      .then((data) => {
         if (cancelled) return;
-        const row = wallets.find((w) => w.currency === tier.currency);
-        setBalance(row?.available ?? 0);
+        setWallets(data.wallets);
+        setRate(data.usdNgnRate);
       })
       .catch(() => {
-        if (!cancelled) setBalance(null);
+        if (!cancelled) setWallets(null);
       });
     return () => {
       cancelled = true;
@@ -57,7 +59,8 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
   }, [tier.currency]);
 
   const loggedIn = Boolean(readAccessToken());
-  const shortfall = balance != null && balance < price ? price - balance : 0;
+  const coverage = wallets ? checkoutCoverage(price, tier.currency, wallets, rate) : null;
+  const shortfall = coverage && !coverage.canPay ? coverage.remaining : 0;
 
   async function subscribe() {
     if (!loggedIn) {
@@ -73,7 +76,7 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
         accessUrl: result.purchase.accessUrl,
         linkLabel: result.purchase.linkLabel,
       });
-      setBalance(result.wallets.find((w) => w.currency === tier.currency)?.available ?? balance);
+      setWallets(result.wallets);
     } catch (err) {
       setError(err instanceof AuthApiError || err instanceof Error ? err.message : "Subscribe failed");
     } finally {
@@ -133,7 +136,7 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#8B93A1]">Mentorship</p>
                 <h2 className="mt-1 text-[18px] font-semibold text-[#1B2430]">{tier.name}</h2>
-                <p className="mt-1 text-[12px] text-[#667085]">Monthly · billed from your {tier.currency} wallet</p>
+                <p className="mt-1 text-[12px] text-[#667085]">Monthly · paid from your NGN or USD wallet</p>
               </div>
               <button
                 type="button"
@@ -153,16 +156,24 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[13px]">
-                <span className="text-[#667085]">{tier.currency} wallet</span>
+                <span className="text-[#667085]">NGN wallet</span>
                 <span className="font-medium text-[#1B2430]">
-                  {balance == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(balance, tier.currency)}
+                  {wallets == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(walletAvailable(wallets, "NGN"), "NGN")}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-[#667085]">USD wallet</span>
+                <span className="font-medium text-[#1B2430]">
+                  {wallets == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(walletAvailable(wallets, "USD"), "USD")}
                 </span>
               </div>
             </div>
 
             <p className="mt-3 text-[12px] leading-relaxed text-[#667085]">
-              After payment you get the community invite in My Purchases. Renewals are from the same wallet.
-              No auto-conversion from your other wallet.
+              After payment you get the community invite in My Purchases.
+              {coverage?.canConvert
+                ? ` We will convert ${formatMoney(coverage.convertAmount, coverage.other)} from your ${coverage.other} wallet at ₦${rate.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per $1.`
+                : " If one wallet is short, we convert from the other wallet to complete the payment."}
             </p>
 
             {error ? <p className="mt-3 text-[12px] text-[#DC2626]">{error}</p> : null}
@@ -173,12 +184,12 @@ export default function MentorshipCheckoutModal({ tier, onClose }: Props) {
                   href="/wallet"
                   className="inline-flex items-center justify-center rounded-lg border border-[#E7EAF0] px-4 py-2.5 text-[13px] font-medium text-[#1B2430]"
                 >
-                  Fund {tier.currency} wallet ({formatMoney(shortfall, tier.currency)} short)
+                  Fund wallet ({formatMoney(shortfall, tier.currency)} short)
                 </Link>
               ) : null}
               <button
                 type="button"
-                disabled={pending || (loggedIn && shortfall > 0)}
+                disabled={pending || (loggedIn && (wallets == null || shortfall > 0))}
                 onClick={subscribe}
                 className="rounded-lg bg-[#23406A] px-4 py-2.5 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:bg-[#C3CAD5]"
               >

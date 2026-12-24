@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthApiError, getCachedUser, readAccessToken } from "@/src/lib/auth-api";
+import { checkoutCoverage, FALLBACK_USD_NGN_RATE, walletAvailable } from "@/src/lib/checkout-pay";
 import { applyPrivateMentorship, type MentorshipTier } from "@/src/lib/mentorship-api";
-import { fetchWallets } from "@/src/lib/wallet-api";
+import { fetchCheckoutWallets, type ApiWallet } from "@/src/lib/wallet-api";
 
 function formatMoney(amount: number, currency: "NGN" | "USD") {
   return new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", {
@@ -27,7 +28,8 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
   const router = useRouter();
   const fee = tier.consultationFee ?? 50;
   const user = getCachedUser();
-  const [balance, setBalance] = useState<number | null>(null);
+  const [wallets, setWallets] = useState<ApiWallet[] | null>(null);
+  const [rate, setRate] = useState(FALLBACK_USD_NGN_RATE);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ reference: string; calendlyUrl: string } | null>(null);
@@ -50,18 +52,18 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
 
   useEffect(() => {
     if (!readAccessToken()) {
-      setBalance(null);
+      setWallets(null);
       return;
     }
     let cancelled = false;
-    fetchWallets()
-      .then((wallets) => {
+    fetchCheckoutWallets()
+      .then((data) => {
         if (cancelled) return;
-        const row = wallets.find((w) => w.currency === tier.currency);
-        setBalance(row?.available ?? 0);
+        setWallets(data.wallets);
+        setRate(data.usdNgnRate);
       })
       .catch(() => {
-        if (!cancelled) setBalance(null);
+        if (!cancelled) setWallets(null);
       });
     return () => {
       cancelled = true;
@@ -69,7 +71,8 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
   }, [tier.currency]);
 
   const loggedIn = Boolean(readAccessToken());
-  const shortfall = balance != null && balance < fee ? fee - balance : 0;
+  const coverage = wallets ? checkoutCoverage(fee, tier.currency, wallets, rate) : null;
+  const shortfall = coverage && !coverage.canPay ? coverage.remaining : 0;
 
   function setField<K extends keyof typeof form>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -88,7 +91,7 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
         reference: result.application.reference,
         calendlyUrl: result.application.calendlyUrl,
       });
-      setBalance(result.wallets.find((w) => w.currency === tier.currency)?.available ?? balance);
+      setWallets(result.wallets);
     } catch (err) {
       setError(err instanceof AuthApiError || err instanceof Error ? err.message : "Application failed");
     } finally {
@@ -249,12 +252,24 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
                 <span className="font-semibold text-[#1B2430]">{formatMoney(fee, tier.currency)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[13px]">
-                <span className="text-[#667085]">{tier.currency} wallet</span>
+                <span className="text-[#667085]">NGN wallet</span>
                 <span className="font-medium text-[#1B2430]">
-                  {balance == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(balance, tier.currency)}
+                  {wallets == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(walletAvailable(wallets, "NGN"), "NGN")}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-[#667085]">USD wallet</span>
+                <span className="font-medium text-[#1B2430]">
+                  {wallets == null ? (loggedIn ? "…" : "Sign in to see") : formatMoney(walletAvailable(wallets, "USD"), "USD")}
                 </span>
               </div>
             </div>
+
+            {coverage?.canConvert ? (
+              <p className="mt-3 text-[12px] leading-relaxed text-[#667085]">
+                We will convert {formatMoney(coverage.convertAmount, coverage.other)} from your {coverage.other} wallet to pay this fee.
+              </p>
+            ) : null}
 
             {error ? <p className="mt-3 text-[12px] text-[#DC2626]">{error}</p> : null}
 
@@ -264,12 +279,12 @@ export default function PrivateApplyModal({ tier, onClose }: Props) {
                   href="/wallet"
                   className="inline-flex items-center justify-center rounded-lg border border-[#E7EAF0] px-4 py-2.5 text-[13px] font-medium text-[#1B2430]"
                 >
-                  Fund {tier.currency} wallet ({formatMoney(shortfall, tier.currency)} short)
+                  Fund wallet ({formatMoney(shortfall, tier.currency)} short)
                 </Link>
               ) : null}
               <button
                 type="button"
-                disabled={pending || (loggedIn && shortfall > 0)}
+                disabled={pending || (loggedIn && (wallets == null || shortfall > 0))}
                 onClick={submit}
                 className="rounded-lg bg-[#23406A] px-4 py-2.5 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:bg-[#C3CAD5]"
               >

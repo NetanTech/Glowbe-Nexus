@@ -24,8 +24,16 @@ export type ApiLedgerEntry = {
 };
 
 export async function fetchWallets() {
-  const payload = await apiFetch<{ wallets: ApiWallet[] }>("/api/wallets");
+  const payload = await apiFetch<{ wallets: ApiWallet[]; usdNgnRate?: number }>("/api/wallets");
   return payload.data?.wallets ?? [];
+}
+
+export async function fetchCheckoutWallets() {
+  const payload = await apiFetch<{ wallets: ApiWallet[]; usdNgnRate?: number }>("/api/wallets");
+  return {
+    wallets: payload.data?.wallets ?? [],
+    usdNgnRate: payload.data?.usdNgnRate && payload.data.usdNgnRate > 0 ? payload.data.usdNgnRate : 1452.3,
+  };
 }
 
 export async function fetchWalletLedger(limit = 50) {
